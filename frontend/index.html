@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f7f2" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="description" content="Plan study sessions, organize subjects, and build a calmer, more consistent revision habit with Smart Study." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Smart Study — Study with a little more ease" />
+    <meta property="og:description" content="A thoughtful study planner and exam revision hub for students." />
+    <meta property="og:image" content="assets/logo.svg" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Smart Study — Study with a little more ease" />
+    <meta name="twitter:description" content="Plan study sessions, organize subjects, and build a calmer revision habit." />
+    <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Smart Study",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Any",
+        "description": "A study planner and exam revision hub for students."
+      }
+    </script>
+    <title>Smart Study & Exam Revision Hub</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main id="loginView" class="login-view">
+      <section class="login-card" aria-label="Login">
+        <aside class="brand-panel">
+          <div class="brand">
+            <img class="brand-logo" src="assets/logo.svg" alt="" />
+            <span>Smart Study</span>
+          </div>
+
+          <div class="hero-copy">
+            <p class="eyebrow">Your study companion</p>
+            <h1>Make progress<br /><span>feel natural.</span></h1>
+            <p class="subtitle">Organize your learning, prepare thoughtfully,<br />and see steady progress over time.</p>
+          </div>
+
+          <div class="visual" aria-hidden="true">
+            <div class="orb orb-one"></div>
+            <div class="orb orb-two"></div>
+            <div class="book">
+              <div class="book-page left-page"><div class="page-line line-short"></div><div class="page-line"></div><div class="page-line"></div><span class="bookmark"></span></div>
+              <div class="book-page right-page"><div class="chart-line"><i></i><i></i><i></i><i></i></div><div class="page-line"></div><div class="page-line line-short"></div></div>
+            </div>
+            <div class="pencil"></div>
+          </div>
+        </aside>
+
+        <section class="form-panel">
+          <form id="loginForm" novalidate>
+            <div class="form-heading">
+              <p class="mobile-brand"><img class="brand-logo mobile-brand-logo" src="assets/logo.svg" alt="" />Smart Study</p>
+              <h2 id="authTitle">Welcome back</h2>
+              <p id="authSubtitle">Sign in to continue your learning journey.</p>
+            </div>
+
+            <div class="field" id="nameField" hidden>
+              <label for="fullName">Full name</label>
+              <div class="input-wrap">
+                <input id="fullName" name="fullName" type="text" autocomplete="name" placeholder="Your name" minlength="2" />
+              </div>
+              <small class="error" id="nameError"></small>
+            </div>
+
+            <div class="field">
+              <label for="email">Email address</label>
+              <div class="input-wrap">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16v11H4z"/><path d="m4.5 7 7.5 5.5L19.5 7"/></svg>
+                <input id="email" name="email" type="email" autocomplete="email" placeholder="name@example.com" required />
+              </div>
+              <small class="error" id="emailError"></small>
+            </div>
+
+            <div class="field">
+              <div class="label-row"><label for="password">Password</label><button type="button" class="text-button" id="forgotButton">Forgot password?</button></div>
+              <div class="input-wrap">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10"/></svg>
+                <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required minlength="6" />
+                <button type="button" class="icon-button" id="togglePassword" aria-label="Show password">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                </button>
+              </div>
+              <small class="error" id="passwordError"></small>
+            </div>
+
+            <label class="remember"><input type="checkbox" id="remember" checked /><span class="checkbox" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="m2.2 6.2 2.3 2.3 5.3-5.2"/></svg></span><span>Remember me</span></label>
+            <button class="primary-button" type="submit"><span>Sign in</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 6l4 4-4 4"/></svg></button>
+            <div class="divider"><span>or continue with</span></div>
+            <div class="social-row">
+              <button type="button" class="social-button" data-provider="Google" aria-label="Continue with Google"><span class="google-g">G</span><span>Google</span></button>
+              <button type="button" class="social-button" data-provider="Apple" aria-label="Continue with Apple"><span class="apple-mark">●</span><span>Apple</span></button>
+            </div>
+            <p class="signup">New to Smart Study? <button type="button" class="text-button" id="signupButton">Create account</button></p>
+          </form>
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        </section>
+      </section>
+    </main>
+
+    <main id="resetView" class="login-view is-hidden">
+      <section class="reset-card" aria-labelledby="resetTitle">
+        <img class="reset-logo" src="assets/logo.svg" alt="" />
+        <p class="section-kicker">Account recovery</p>
+        <h1 id="resetTitle">Choose a new password</h1>
+        <p class="reset-description">Use at least 8 characters. Your reset link can only be used once.</p>
+        <form id="resetPasswordForm">
+          <label for="newPassword">New password</label>
+          <input id="newPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" required />
+          <label for="confirmPassword">Confirm new password</label>
+          <input id="confirmPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" required />
+          <button class="primary-button" type="submit">Update password</button>
+          <p id="resetMessage" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    </main>
+
+    <div id="appView" class="app-view is-hidden">
+      <aside class="sidebar" id="sidebar">
+        <div class="app-brand"><img class="brand-logo app-logo" src="assets/logo.svg" alt="" /><span>Smart Study</span></div>
+        <nav class="nav-list" aria-label="Main navigation">
+          <button class="nav-item active" data-page="overview"><span>⌂</span><span>Overview</span></button>
+          <button class="nav-item" data-page="subjects"><span>▤</span><span>Subjects</span></button>
+          <button class="nav-item" data-page="planner"><span>◷</span><span>Study planner</span></button>
+          <button class="nav-item" data-page="revision"><span>◎</span><span>Revision</span></button>
+          <button class="nav-item" data-page="progress"><span>↗</span><span>Progress</span></button>
+        </nav>
+        <button class="profile-card" id="profileButton" type="button" title="Sign out">
+          <span class="avatar">AR</span>
+          <span><strong>Aarav Rao</strong><small>Student</small></span>
+          <span class="profile-more">•••</span>
+        </button>
+      </aside>
+
+      <section class="app-main">
+        <header class="topbar">
+          <button class="menu-button" id="menuButton" aria-label="Open navigation">☰</button>
+          <div>
+            <p class="date-line" id="dateLine"></p>
+            <h1 id="pageTitle">Good morning, Aarav</h1>
+          </div>
+          <div class="top-actions">
+            <button class="icon-action" id="notificationButton" aria-label="Notifications">♢<span class="notification-dot"></span></button>
+            <button class="timer-button" id="openTimerButton" type="button"><span class="timer-icon">◷</span><span id="timerButtonText">Start timer</span></button>
+            <button class="add-button" id="addSessionButton"><span>＋</span><span>Add study session</span></button>
+          </div>
+        </header>
+
+        <div class="focus-banner" id="focusBanner" role="status" aria-live="polite" hidden>
+          <span class="focus-pulse" aria-hidden="true"></span>
+          <span><strong>Focus mode on</strong><small id="focusStatus">App notifications are muted</small></span>
+          <time id="focusCountdown">00:00:00</time>
+          <button type="button" id="pauseTimerButton">Pause</button>
+          <button type="button" id="stopTimerButton" aria-label="End focus session">×</button>
+        </div>
+
+        <div class="content-area">
+          <section class="page-content active" id="overviewPage">
+            <div class="stats-grid">
+              <article class="stat-card"><div class="stat-icon lavender">◷</div><div><p>Study time today</p><h3><span id="studyTime">2h 35m</span></h3><small class="positive">↑ 18% from yesterday</small></div></article>
+              <article class="stat-card"><div class="stat-icon peach">✓</div><div><p>Tasks completed</p><h3><span id="tasksDone">6</span> <em>/ 8</em></h3><small>75% of today’s plan</small></div></article>
+              <article class="stat-card"><div class="stat-icon sage">◎</div><div><p>Revision streak</p><h3><span id="streakCount">12</span> <em>days</em></h3><small class="positive">Your best is 18 days</small></div></article>
+            </div>
+
+            <div class="dashboard-grid">
+              <section class="panel today-panel">
+                <div class="panel-heading"><div><p class="section-kicker">Your schedule</p><h2>Today</h2></div><button class="plain-button" data-page-link="planner">View planner</button></div>
+                <div class="session-list" id="sessionList">
+                  <article class="session-row"><span class="subject-dot indigo"></span><div><strong>Mathematics</strong><small>Calculus · Practice set</small></div><time>9:00 AM</time><span class="status complete">Done</span></article>
+                  <article class="session-row"><span class="subject-dot peach"></span><div><strong>Physics</strong><small>Motion and laws</small></div><time>11:30 AM</time><span class="status next">Next</span></article>
+                  <article class="session-row"><span class="subject-dot sage"></span><div><strong>English</strong><small>Literature revision</small></div><time>3:00 PM</time><span class="status">Later</span></article>
+                </div>
+              </section>
+
+              <aside class="side-stack">
+                <section class="panel progress-panel">
+                  <div class="panel-heading"><div><p class="section-kicker">Weekly goal</p><h2>Study progress</h2></div><strong class="goal-percent">68%</strong></div>
+                  <div class="progress-track"><span style="width:68%"></span></div>
+                  <p><strong>17h 20m</strong> of 25 hours</p>
+                  <div class="week-bars" aria-label="Weekly study hours">
+                    <div><span style="height:55%"></span><small>M</small></div><div><span style="height:72%"></span><small>T</small></div><div><span style="height:48%"></span><small>W</small></div><div><span class="today" style="height:82%"></span><small>T</small></div><div><span style="height:35%"></span><small>F</small></div><div><span style="height:18%"></span><small>S</small></div><div><span style="height:12%"></span><small>S</small></div>
+                  </div>
+                </section>
+
+                <section class="panel focus-panel">
+                  <p class="section-kicker">Up for revision</p>
+                  <h2>Organic Chemistry</h2>
+                  <p>12 flashcards · due today</p>
+                  <button class="soft-button" data-page-link="revision">Start revision <span>→</span></button>
+                </section>
+              </aside>
+            </div>
+          </section>
+
+          <section class="page-content" id="subjectsPage"><div class="panel heading-page"><p class="section-kicker">My courses</p><h2>Subjects</h2><p>Track syllabus, notes, and upcoming topics.</p></div><div id="subjectGrid" class="subject-grid"></div></section>
+          <section class="page-content" id="plannerPage"><div class="panel heading-page"><p class="section-kicker">This week</p><h2>Study planner</h2><p>Your sessions and tasks, arranged at a calm pace.</p></div><div id="plannerGrid" class="subject-grid"></div></section>
+          <section class="page-content" id="revisionPage"><div class="panel heading-page"><p class="section-kicker">Memory practice</p><h2>Revision</h2><p>Revisit difficult concepts with spaced practice.</p></div><div id="revisionGrid" class="subject-grid"></div></section>
+          <section class="page-content" id="progressPage"><div class="panel heading-page"><p class="section-kicker">Learning insights</p><h2>Progress</h2><p>Small steps become meaningful results.</p></div><div id="progressGrid" class="subject-grid"></div></section>
+        </div>
+      </section>
+      <div class="overlay" id="overlay"></div>
+    </div>
+
+    <dialog id="sessionDialog">
+      <form id="sessionForm" method="dialog">
+        <div class="dialog-heading"><div><p class="section-kicker">Plan your time</p><h2>Add study session</h2></div><button type="button" class="close-button" id="closeDialog" aria-label="Close">×</button></div>
+        <label>Subject<input id="sessionSubject" required placeholder="e.g. Mathematics" /></label>
+        <label>Topic<input id="sessionTopic" required placeholder="e.g. Differential equations" /></label>
+        <div class="dialog-row"><label>Time<input id="sessionTime" type="time" required /></label><label>Duration<select id="sessionDuration"><option>30 minutes</option><option selected>60 minutes</option><option>90 minutes</option><option>120 minutes</option></select></label></div>
+        <button class="primary-button" type="submit">Add to planner</button>
+      </form>
+    </dialog>
+
+    <dialog id="timerDialog">
+      <form id="timerForm" method="dialog">
+        <div class="dialog-heading">
+          <div><p class="section-kicker">Focus time</p><h2>Set a study timer</h2></div>
+          <button type="button" class="close-button" id="closeTimerDialog" aria-label="Close">×</button>
+        </div>
+        <p class="timer-description">Choose a study duration. Smart Study will mute app notifications and keep the countdown visible.</p>
+        <div class="timer-presets" aria-label="Study duration presets">
+          <button type="button" class="timer-preset" data-hours="1"><strong>1</strong><span>hour</span></button>
+          <button type="button" class="timer-preset" data-hours="2"><strong>2</strong><span>hours</span></button>
+          <button type="button" class="timer-preset" data-hours="5"><strong>5</strong><span>hours</span></button>
+          <button type="button" class="timer-preset" data-hours="8"><strong>8</strong><span>hours</span></button>
+        </div>
+        <label class="custom-time">Custom duration
+          <div class="dialog-row">
+            <input id="timerHours" type="number" min="0" max="24" step="1" value="0" aria-label="Hours" />
+            <input id="timerMinutes" type="number" min="0" max="59" step="5" value="30" aria-label="Minutes" />
+          </div>
+          <small>Hours and minutes</small>
+        </label>
+        <label class="focus-toggle">
+          <input type="checkbox" id="muteNotifications" checked />
+          <span>Mute Smart Study notifications during focus</span>
+        </label>
+        <button class="primary-button" type="submit">Start focus session</button>
+      </form>
+    </dialog>
+
+    <script src="script.js"></script>
+  </body>
+</html>

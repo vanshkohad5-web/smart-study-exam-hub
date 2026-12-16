@@ -1,0 +1,659 @@
+const loginView = document.getElementById("loginView");
+const appView = document.getElementById("appView");
+const form = document.getElementById("loginForm");
+const email = document.getElementById("email");
+const password = document.getElementById("password");
+const toast = document.getElementById("toast");
+const primaryButton = form.querySelector(".primary-button");
+let authMode = "login";
+let authToken = localStorage.getItem("smartStudyToken");
+let currentUser = JSON.parse(localStorage.getItem("smartStudyUser") || "null");
+let studyTimer = null;
+let timerRemainingSeconds = 0;
+let timerPaused = false;
+let timerMutedNotifications = true;
+let timerInterval = null;
+
+function apiAvailable() {
+  return window.location.port !== "4173";
+}
+
+function authHeaders() {
+  return authToken ? { "Authorization": `Bearer ${authToken}` } : {};
+}
+
+function showToast(message) {
+  if (document.body.classList.contains("focus-active") && timerMutedNotifications) return;
+  toast.textContent = message;
+  toast.classList.add("show");
+  window.clearTimeout(showToast.timer);
+  showToast.timer = window.setTimeout(() => toast.classList.remove("show"), 2600);
+}
+
+function setFieldError(input, message) {
+  const field = input.closest(".field");
+  const error = field.querySelector(".error");
+  field.classList.toggle("invalid", Boolean(message));
+  input.setAttribute("aria-invalid", Boolean(message).toString());
+  error.textContent = message;
+}
+
+document.getElementById("togglePassword").addEventListener("click", (event) => {
+  const isHidden = password.type === "password";
+  password.type = isHidden ? "text" : "password";
+  event.currentTarget.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+});
+
+email.addEventListener("input", () => {
+  if (email.closest(".field").classList.contains("invalid")) setFieldError(email, "");
+});
+
+password.addEventListener("input", () => {
+  if (password.closest(".field").classList.contains("invalid")) setFieldError(password, "");
+});
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  let valid = true;
+  const name = document.getElementById("fullName");
+
+  if (authMode === "register" && name.value.trim().length < 2) {
+    document.getElementById("nameError").textContent = "Please enter your full name.";
+    valid = false;
+  } else {
+    document.getElementById("nameError").textContent = "";
+  }
+
+  if (!email.value.trim()) {
+    setFieldError(email, "Please enter your email address.");
+    valid = false;
+  } else if (!emailPattern.test(email.value.trim())) {
+    setFieldError(email, "Please enter a valid email address.");
+    valid = false;
+  } else {
+    setFieldError(email, "");
+  }
+
+  if (!password.value) {
+    setFieldError(password, "Please enter your password.");
+    valid = false;
+  } else if (password.value.length < 6) {
+    setFieldError(password, "Password must be at least 6 characters.");
+    valid = false;
+  } else {
+    setFieldError(password, "");
+  }
+
+  if (!valid) {
+    form.querySelector("[aria-invalid='true']")?.focus();
+    return;
+  }
+
+  primaryButton.classList.add("loading");
+  primaryButton.querySelector("span").textContent = authMode === "register" ? "Creating account..." : "Signing in...";
+  authenticate();
+});
+
+document.querySelectorAll(".social-button").forEach((button) => {
+  button.addEventListener("click", () => {
+    showToast(`${button.dataset.provider} sign-in requires provider credentials.`);
+  });
+});
+
+document.getElementById("forgotButton").addEventListener("click", () => {
+  if (!apiAvailable()) {
+    showToast("Start the FastAPI app to request an email password reset.");
+    return;
+  }
+  const address = email.value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+    setFieldError(email, "Enter your registered email address first.");
+    email.focus();
+    return;
+  }
+  const button = document.getElementById("forgotButton");
+  button.disabled = true;
+  button.textContent = "Sending...";
+  fetch("/api/auth/forgot-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: address }),
+  })
+    .then(async (response) => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Unable to request a password reset.");
+      showToast(data.message);
+    })
+    .catch((error) => showToast(error.message))
+    .finally(() => {
+      button.disabled = false;
+      button.textContent = "Forgot password?";
+    });
+});
+
+document.getElementById("signupButton").addEventListener("click", () => {
+  authMode = authMode === "login" ? "register" : "login";
+  document.getElementById("nameField").hidden = authMode !== "register";
+  document.getElementById("authTitle").textContent = authMode === "register" ? "Create your account" : "Welcome back";
+  document.getElementById("authSubtitle").textContent = authMode === "register"
+    ? "Start organizing your study journey."
+    : "Sign in to continue your learning journey.";
+  primaryButton.querySelector("span").textContent = authMode === "register" ? "Create account" : "Sign in";
+  document.getElementById("signupButton").textContent = authMode === "register" ? "Back to sign in" : "Create account";
+});
+
+async function authenticate() {
+  const payload = authMode === "register"
+    ? { name: document.getElementById("fullName").value.trim(), email: email.value.trim(), password: password.value }
+    : { email: email.value.trim(), password: password.value };
+
+  if (!apiAvailable()) {
+    authToken = "demo";
+    currentUser = { name: payload.name || "Aarav Rao", email: payload.email };
+    localStorage.setItem("smartStudyToken", authToken);
+    localStorage.setItem("smartStudyUser", JSON.stringify(currentUser));
+    window.setTimeout(openApplication, 300);
+    return;
+  }
+
+  try {
+    const response = await fetch(`/api/auth/${authMode === "register" ? "register" : "login"}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Unable to sign in");
+    authToken = data.token;
+    currentUser = data.user;
+    localStorage.setItem("smartStudyToken", authToken);
+    localStorage.setItem("smartStudyUser", JSON.stringify(currentUser));
+    openApplication();
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    primaryButton.classList.remove("loading");
+    primaryButton.querySelector("span").textContent = authMode === "register" ? "Create account" : "Sign in";
+  }
+}
+
+function openApplication() {
+  loginView.classList.add("is-hidden");
+  appView.classList.remove("is-hidden");
+  document.body.style.background = "#f7f8f3";
+  if (currentUser?.name) {
+    const initials = currentUser.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
+    const avatar = document.querySelector(".profile-card .avatar");
+    const name = document.querySelector(".profile-card strong");
+    if (avatar) avatar.textContent = initials;
+    if (name) name.textContent = currentUser.name;
+  }
+  loadSessions();
+  restoreStudyTimer();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+const dateLine = document.getElementById("dateLine");
+const today = new Date();
+dateLine.textContent = today.toLocaleDateString("en-US", {
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+});
+
+// Navigation is kept in one place so desktop and mobile behave consistently.
+const navItems = document.querySelectorAll(".nav-item");
+const pageTitle = document.getElementById("pageTitle");
+const pageTitles = {
+  overview: "Good morning, Aarav",
+  subjects: "Your subjects",
+  planner: "Study planner",
+  revision: "Revision room",
+  progress: "Your progress",
+};
+
+function openPage(pageName) {
+  navItems.forEach((item) => item.classList.toggle("active", item.dataset.page === pageName));
+  document.querySelectorAll(".page-content").forEach((page) => page.classList.remove("active"));
+  const target = document.getElementById(`${pageName}Page`);
+  if (target) target.classList.add("active");
+  pageTitle.textContent = pageTitles[pageName];
+  closeMobileNavigation();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+navItems.forEach((item) => item.addEventListener("click", () => openPage(item.dataset.page)));
+document.querySelectorAll("[data-page-link]").forEach((button) => {
+  button.addEventListener("click", () => openPage(button.dataset.pageLink));
+});
+
+const sidebar = document.getElementById("sidebar");
+const overlay = document.getElementById("overlay");
+
+function closeMobileNavigation() {
+  sidebar.classList.remove("open");
+  overlay.classList.remove("show");
+}
+
+document.getElementById("menuButton").addEventListener("click", () => {
+  sidebar.classList.add("open");
+  overlay.classList.add("show");
+});
+overlay.addEventListener("click", closeMobileNavigation);
+
+document.getElementById("notificationButton").addEventListener("click", () => {
+  showToast("You’re all caught up.");
+});
+
+const timerDialog = document.getElementById("timerDialog");
+const timerForm = document.getElementById("timerForm");
+const timerPresets = document.querySelectorAll(".timer-preset");
+
+document.getElementById("openTimerButton").addEventListener("click", () => {
+  if (studyTimer) {
+    document.getElementById("focusBanner").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  } else {
+    timerDialog.showModal();
+  }
+});
+
+document.getElementById("closeTimerDialog").addEventListener("click", () => timerDialog.close());
+timerDialog.addEventListener("click", (event) => {
+  if (event.target === timerDialog) timerDialog.close();
+});
+
+timerPresets.forEach((button) => {
+  button.addEventListener("click", () => {
+    timerPresets.forEach((item) => item.classList.remove("selected"));
+    button.classList.add("selected");
+    document.getElementById("timerHours").value = button.dataset.hours;
+    document.getElementById("timerMinutes").value = 0;
+  });
+});
+
+timerForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const hours = Number(document.getElementById("timerHours").value || 0);
+  const minutes = Number(document.getElementById("timerMinutes").value || 0);
+  const totalSeconds = (hours * 60 + minutes) * 60;
+  if (totalSeconds < 60) {
+    showToast("Choose at least 1 minute.");
+    return;
+  }
+  timerMutedNotifications = document.getElementById("muteNotifications").checked;
+  startStudyTimer(totalSeconds);
+  timerDialog.close();
+});
+
+function startStudyTimer(totalSeconds) {
+  studyTimer = {
+    endTime: Date.now() + totalSeconds * 1000,
+  };
+  timerRemainingSeconds = totalSeconds;
+  timerPaused = false;
+  localStorage.setItem("smartStudyFocusEnd", String(studyTimer.endTime));
+  localStorage.setItem("smartStudyFocusMute", String(timerMutedNotifications));
+  document.getElementById("focusBanner").hidden = false;
+  document.getElementById("openTimerButton").classList.add("active");
+  document.getElementById("timerButtonText").textContent = formatTimer(totalSeconds);
+  document.body.classList.toggle("focus-active", timerMutedNotifications);
+  document.querySelector(".notification-dot")?.classList.toggle("is-muted", timerMutedNotifications);
+  document.getElementById("pauseTimerButton").textContent = "Pause";
+  updateTimer();
+  window.clearInterval(timerInterval);
+  timerInterval = window.setInterval(updateTimer, 1000);
+  showToast("Focus session started.");
+}
+
+function formatTimer(totalSeconds) {
+  const safeSeconds = Math.max(0, Math.ceil(totalSeconds));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const seconds = safeSeconds % 60;
+  return [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
+}
+
+function updateTimer() {
+  if (!studyTimer) return;
+  if (!timerPaused) {
+    timerRemainingSeconds = Math.max(0, Math.ceil((studyTimer.endTime - Date.now()) / 1000));
+  }
+  document.getElementById("focusCountdown").textContent = formatTimer(timerRemainingSeconds);
+  document.getElementById("timerButtonText").textContent = formatTimer(timerRemainingSeconds);
+  document.title = `${formatTimer(timerRemainingSeconds)} · Smart Study`;
+  document.getElementById("focusStatus").textContent = timerPaused
+    ? "Timer paused"
+    : timerMutedNotifications
+      ? "App notifications are muted"
+      : "Notifications remain enabled";
+
+  if (timerRemainingSeconds <= 0 && !timerPaused) stopStudyTimer(true);
+}
+
+document.getElementById("pauseTimerButton").addEventListener("click", () => {
+  if (!studyTimer) return;
+  timerPaused = !timerPaused;
+  if (timerPaused) {
+    document.getElementById("pauseTimerButton").textContent = "Resume";
+  } else {
+    studyTimer.endTime = Date.now() + timerRemainingSeconds * 1000;
+    document.getElementById("pauseTimerButton").textContent = "Pause";
+  }
+  updateTimer();
+});
+
+document.getElementById("stopTimerButton").addEventListener("click", () => stopStudyTimer(false));
+
+function stopStudyTimer(completed) {
+  window.clearInterval(timerInterval);
+  timerInterval = null;
+  studyTimer = null;
+  timerPaused = false;
+  timerRemainingSeconds = 0;
+  localStorage.removeItem("smartStudyFocusEnd");
+  localStorage.removeItem("smartStudyFocusMute");
+  document.getElementById("focusBanner").hidden = true;
+  document.getElementById("openTimerButton").classList.remove("active");
+  document.getElementById("timerButtonText").textContent = "Start timer";
+  document.body.classList.remove("focus-active");
+  document.querySelector(".notification-dot")?.classList.remove("is-muted");
+  document.title = "Smart Study & Exam Revision Hub";
+  if (completed) {
+    showToast("Study session complete. Take a well-earned break!");
+  } else {
+    showToast("Focus session ended.");
+  }
+}
+
+function restoreStudyTimer() {
+  const savedEnd = Number(localStorage.getItem("smartStudyFocusEnd"));
+  if (!savedEnd) return;
+  const remaining = Math.max(0, Math.ceil((savedEnd - Date.now()) / 1000));
+  if (remaining <= 0) {
+    localStorage.removeItem("smartStudyFocusEnd");
+    return;
+  }
+  timerMutedNotifications = localStorage.getItem("smartStudyFocusMute") === "true";
+  studyTimer = { endTime: savedEnd };
+  timerRemainingSeconds = remaining;
+  document.getElementById("focusBanner").hidden = false;
+  document.getElementById("openTimerButton").classList.add("active");
+  document.body.classList.toggle("focus-active", timerMutedNotifications);
+  updateTimer();
+  timerInterval = window.setInterval(updateTimer, 1000);
+}
+
+document.getElementById("profileButton").addEventListener("click", () => {
+  if (!window.confirm("Sign out of Smart Study?")) return;
+  localStorage.removeItem("smartStudyToken");
+  localStorage.removeItem("smartStudyUser");
+  authToken = null;
+  currentUser = null;
+  appView.classList.add("is-hidden");
+  loginView.classList.remove("is-hidden");
+  showToast("You have been signed out.");
+});
+
+// Reusable data cards keep the demo connected and easy to replace with API data.
+const subjects = [
+  { icon: "π", name: "Mathematics", detail: "Calculus · 18 topics", tone: "lavender" },
+  { icon: "◉", name: "Physics", detail: "Mechanics · 12 topics", tone: "peach" },
+  { icon: "Aa", name: "English", detail: "Literature · 9 topics", tone: "sage" },
+];
+
+const planner = [
+  { icon: "9", name: "Morning focus", detail: "Mathematics · 60 minutes", tone: "lavender" },
+  { icon: "11", name: "Concept review", detail: "Physics · 45 minutes", tone: "peach" },
+  { icon: "3", name: "Reading practice", detail: "English · 30 minutes", tone: "sage" },
+];
+
+const revisions = [
+  { icon: "12", name: "Organic Chemistry", detail: "12 cards due today", tone: "lavender" },
+  { icon: "8", name: "Important equations", detail: "Review every 3 days", tone: "peach" },
+  { icon: "24", name: "Vocabulary", detail: "Strong recall this week", tone: "sage" },
+];
+
+const progress = [
+  { icon: "68", name: "Weekly goal", detail: "17h 20m of 25 hours", tone: "lavender" },
+  { icon: "12", name: "Revision streak", detail: "Your longest is 18 days", tone: "peach" },
+  { icon: "75", name: "Tasks completed", detail: "6 of 8 today", tone: "sage" },
+];
+
+function renderCards(containerId, cards) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = cards.map((card) => `
+    <article class="resource-card">
+      <span class="resource-icon ${card.tone}">${card.icon}</span>
+      <h3>${card.name}</h3>
+      <p>${card.detail}</p>
+    </article>
+  `).join("");
+}
+
+renderCards("subjectGrid", subjects);
+renderCards("plannerGrid", planner);
+renderCards("revisionGrid", revisions);
+renderCards("progressGrid", progress);
+
+const sessionDialog = document.getElementById("sessionDialog");
+const sessionForm = document.getElementById("sessionForm");
+
+document.getElementById("addSessionButton").addEventListener("click", () => {
+  sessionDialog.showModal();
+});
+
+document.getElementById("closeDialog").addEventListener("click", () => {
+  sessionDialog.close();
+});
+
+sessionDialog.addEventListener("click", (event) => {
+  if (event.target === sessionDialog) sessionDialog.close();
+});
+
+sessionForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const subject = document.getElementById("sessionSubject").value.trim();
+  const topic = document.getElementById("sessionTopic").value.trim();
+  const time = document.getElementById("sessionTime").value;
+  const duration = document.getElementById("sessionDuration").value;
+  if (!subject || !topic || !time) return;
+
+  const [hours, minutes] = time.split(":").map(Number);
+  const displayTime = new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(2024, 0, 1, hours, minutes));
+
+  const sessionList = document.getElementById("sessionList");
+  addSessionRow(sessionList, { subject, topic, time: displayTime, duration, id: null });
+  saveSession({ subject, topic, time, duration }).then((saved) => {
+    if (saved) loadSessions();
+  });
+  sessionDialog.close();
+  sessionForm.reset();
+  showToast("Study session added to your planner.");
+});
+
+async function saveSession(session) {
+  if (!apiAvailable()) return null;
+  try {
+    const response = await fetch("/api/sessions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify(session),
+    });
+    if (!response.ok) throw new Error("The session could not be saved");
+    return await response.json();
+  } catch (error) {
+    showToast(error.message);
+    return null;
+  }
+}
+
+async function loadSessions() {
+  if (!apiAvailable()) return;
+  const sessionList = document.getElementById("sessionList");
+  sessionList.innerHTML = '<p class="empty-state">Loading your study sessions…</p>';
+  try {
+    const response = await fetch("/api/sessions", { headers: authHeaders() });
+    if (!response.ok) throw new Error("Study sessions could not be loaded.");
+    const sessions = await response.json();
+    sessionList.innerHTML = "";
+    if (!sessions.length) {
+      sessionList.innerHTML = '<p class="empty-state">No sessions planned yet. Add one when you’re ready.</p>';
+      return;
+    }
+    sessions.reverse().forEach((session) => {
+      const displayTime = formatTime(session.time);
+      addSessionRow(sessionList, {
+        id: session.id,
+        subject: session.subject,
+        topic: session.topic,
+        time: displayTime,
+        duration: session.duration,
+      });
+    });
+  } catch (error) {
+    sessionList.innerHTML = '<p class="empty-state error-state">Your study sessions could not be loaded. Please try again.</p>';
+    showToast("Study sessions could not be loaded.");
+  }
+}
+
+function formatTime(value) {
+  if (!value || !value.includes(":")) return value || "";
+  const [hours, minutes] = value.split(":").map(Number);
+  return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" })
+    .format(new Date(2024, 0, 1, hours, minutes));
+}
+
+function addSessionRow(container, session) {
+  container.insertAdjacentHTML("beforeend", `
+    <article class="session-row" data-id="${escapeHtml(session.id || "")}">
+      <span class="subject-dot indigo"></span>
+      <div><strong>${escapeHtml(session.subject)}</strong><small>${escapeHtml(session.topic)}</small></div>
+      <time>${escapeHtml(session.time)}</time>
+      ${session.id ? `<div class="session-actions">
+        <button type="button" class="row-action edit-session" aria-label="Edit ${escapeHtml(session.subject)}">Edit</button>
+        <button type="button" class="row-action delete-session" aria-label="Delete ${escapeHtml(session.subject)}">Delete</button>
+      </div>` : `<span class="status">New</span>`}
+    </article>
+  `);
+  const row = container.lastElementChild;
+  row.querySelector(".edit-session")?.addEventListener("click", () => editSession(row, session));
+  row.querySelector(".delete-session")?.addEventListener("click", () => deleteSession(row));
+}
+
+async function editSession(row, session) {
+  const subject = window.prompt("Subject", session.subject);
+  if (subject === null) return;
+  const topic = window.prompt("Topic", session.topic);
+  if (topic === null) return;
+  if (!subject.trim() || !topic.trim()) {
+    showToast("Subject and topic cannot be blank.");
+    return;
+  }
+  try {
+    const response = await fetch(`/api/sessions/${row.dataset.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({ subject: subject.trim(), topic: topic.trim() }),
+    });
+    if (!response.ok) throw new Error("Session could not be updated");
+    const updated = await response.json();
+    row.querySelector("strong").textContent = updated.subject;
+    row.querySelector("small").textContent = updated.topic;
+    showToast("Study session updated.");
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function deleteSession(row) {
+  if (!window.confirm("Delete this study session?")) return;
+  try {
+    const response = await fetch(`/api/sessions/${row.dataset.id}`, {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
+    if (!response.ok) throw new Error("Session could not be deleted");
+    row.remove();
+    if (!document.querySelector("#sessionList .session-row")) {
+      document.getElementById("sessionList").innerHTML =
+        '<p class="empty-state">No sessions planned yet. Add one when you’re ready.</p>';
+    }
+    showToast("Study session deleted.");
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+function escapeHtml(value) {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;",
+  })[character]);
+}
+
+if (authToken && currentUser) {
+  openApplication();
+}
+
+const resetToken = new URLSearchParams(window.location.search).get("reset_token");
+const resetForm = document.getElementById("resetPasswordForm");
+if (resetToken) {
+  loginView.classList.add("is-hidden");
+  appView.classList.add("is-hidden");
+  document.getElementById("resetView").classList.remove("is-hidden");
+  const cleanUrl = new URL(window.location.href);
+  cleanUrl.searchParams.delete("reset_token");
+  window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+}
+
+resetForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const newPassword = document.getElementById("newPassword").value;
+  const confirmation = document.getElementById("confirmPassword").value;
+  const message = document.getElementById("resetMessage");
+  if (newPassword.length < 8) {
+    message.textContent = "Use at least 8 characters for your new password.";
+    message.style.color = "#bd5b65";
+    return;
+  }
+  if (newPassword !== confirmation) {
+    message.textContent = "Those passwords do not match.";
+    message.style.color = "#bd5b65";
+    return;
+  }
+
+  const submitButton = resetForm.querySelector("button[type='submit']");
+  submitButton.disabled = true;
+  submitButton.textContent = "Updating...";
+  try {
+    const response = await fetch("/api/auth/reset-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: resetToken, password: newPassword }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Unable to update password.");
+    message.textContent = data.message;
+    message.style.color = "#6b806b";
+    localStorage.removeItem("smartStudyToken");
+    localStorage.removeItem("smartStudyUser");
+    window.history.replaceState({}, "", window.location.pathname);
+    window.setTimeout(() => {
+      document.getElementById("resetView").classList.add("is-hidden");
+      loginView.classList.remove("is-hidden");
+    }, 1400);
+  } catch (error) {
+    message.textContent = error.message;
+    message.style.color = "#bd5b65";
+  } finally {
+    submitButton.disabled = false;
+    submitButton.textContent = "Update password";
+  }
+});
