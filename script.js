@@ -583,20 +583,115 @@ function updateDashboard() {
   renderNotes();
 }
 
-function renderSecondaryTabs(weekTotalSeconds, goalPercent, streak, best, tasksDone, tasksTotal) {
-  const tones = ["lavender", "peach", "sage"];
+function getCustomSubjects() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(userStorageKey("subjects")) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
-  if (!currentSessions.length) {
+function saveCustomSubjects(subjects) {
+  localStorage.setItem(userStorageKey("subjects"), JSON.stringify(subjects));
+}
+
+function renderSubjectsGrid() {
+  const tones = ["lavender", "peach", "sage"];
+  const subjectGrid = document.getElementById("subjectGrid");
+  if (!subjectGrid) return;
+
+  const customSubjects = getCustomSubjects();
+  const merged = new Map();
+
+  customSubjects.forEach((item) => {
+    const key = item.name.trim().toLowerCase();
+    merged.set(key, {
+      id: item.id,
+      name: item.name.trim(),
+      notes: item.notes || "",
+      total: 0,
+      done: 0,
+      isCustom: true,
+    });
+  });
+
+  currentSessions.forEach((session) => {
+    const key = session.subject.trim().toLowerCase();
+    const existing = merged.get(key) || {
+      id: null,
+      name: session.subject.trim(),
+      notes: "",
+      total: 0,
+      done: 0,
+      isCustom: false,
+    };
+    existing.total += 1;
+    if (session.done) existing.done += 1;
+    merged.set(key, existing);
+  });
+
+  const entries = Array.from(merged.values());
+  if (!entries.length) {
     renderCards("subjectGrid", [
       {
         icon: "＋",
         name: "No subjects yet",
-        detail: "Click here to add your first study session and build your subject list.",
+        detail: "Type a subject above (or click here) to write your syllabus and notes.",
         tone: "lavender",
-        cta: "Add subject →",
-        onClick: () => openSessionDialog(null),
+        cta: "Start typing →",
+        onClick: () => document.getElementById("subjectNameInput")?.focus(),
       },
     ]);
+    return;
+  }
+
+  subjectGrid.innerHTML = "";
+  entries.forEach((entry, idx) => {
+    const card = document.createElement("article");
+    card.className = "resource-card is-clickable";
+    const statusText = entry.total > 0
+      ? `${entry.done} of ${entry.total} sessions done`
+      : "No sessions planned yet";
+    const badgeHtml = entry.total > 0
+      ? `<span class="resource-status${entry.done === entry.total ? " done" : ""}">${entry.done === entry.total ? "Done" : "Pending"}</span>`
+      : "";
+    const notesHtml = entry.notes
+      ? `<p class="subject-notes-preview">${escapeHtml(entry.notes)}</p>`
+      : `<p class="subject-notes-preview muted">Click Edit to add syllabus, topics, or notes.</p>`;
+
+    card.innerHTML = `
+      <span class="resource-icon ${tones[idx % tones.length]}">${escapeHtml(entry.name.slice(0, 2).toUpperCase())}</span>
+      <h3>${escapeHtml(entry.name)}</h3>
+      ${notesHtml}
+      <small class="subject-meta-line">${escapeHtml(statusText)}</small>
+      ${badgeHtml}
+      <div class="card-actions">
+        <button type="button" class="row-action edit-subject">Edit</button>
+        <button type="button" class="row-action plan-subject">+ Plan</button>
+        ${entry.isCustom ? `<button type="button" class="row-action delete-session delete-subject">Delete</button>` : ""}
+      </div>
+    `;
+
+    card.addEventListener("click", (event) => {
+      if (event.target.closest("button")) return;
+      openSubjectDialog(entry);
+    });
+    card.querySelector(".edit-subject")?.addEventListener("click", () => openSubjectDialog(entry));
+    card.querySelector(".plan-subject")?.addEventListener("click", () => {
+      openSessionDialog(null, entry.name);
+    });
+    card.querySelector(".delete-subject")?.addEventListener("click", () => deleteSubject(entry.id));
+    subjectGrid.appendChild(card);
+  });
+}
+
+function renderSecondaryTabs(weekTotalSeconds, goalPercent, streak, best, tasksDone, tasksTotal) {
+  const tones = ["lavender", "peach", "sage"];
+
+  renderSubjectsGrid();
+
+  if (!currentSessions.length) {
     renderCards("plannerGrid", [
       {
         icon: "◷",
@@ -618,28 +713,6 @@ function renderSecondaryTabs(weekTotalSeconds, goalPercent, streak, best, tasksD
       },
     ]);
   } else {
-    const bySubject = new Map();
-    currentSessions.forEach((session) => {
-      const key = session.subject.trim();
-      const entry = bySubject.get(key) || { subject: key, total: 0, done: 0 };
-      entry.total += 1;
-      if (session.done) entry.done += 1;
-      bySubject.set(key, entry);
-    });
-    renderCards(
-      "subjectGrid",
-      Array.from(bySubject.values()).map((entry, idx) => ({
-        icon: escapeHtml(entry.subject.slice(0, 2).toUpperCase()),
-        name: escapeHtml(entry.subject),
-        detail: `${entry.done} of ${entry.total} completed`,
-        tone: tones[idx % tones.length],
-        badge: entry.done === entry.total ? "Done" : "Pending",
-        badgeDone: entry.done === entry.total,
-        cta: "View in planner →",
-        onClick: () => openPage("planner"),
-      }))
-    );
-
     const plannerGrid = document.getElementById("plannerGrid");
     if (plannerGrid) {
       plannerGrid.innerHTML = "";
@@ -1101,6 +1174,106 @@ document.getElementById("plannerAddSessionButton")?.addEventListener("click", ()
   openSessionDialog(null);
 });
 
+const subjectForm = document.getElementById("subjectForm");
+const subjectNameInput = document.getElementById("subjectNameInput");
+const subjectNotesInput = document.getElementById("subjectNotesInput");
+const subjectDialog = document.getElementById("subjectDialog");
+const subjectEditForm = document.getElementById("subjectEditForm");
+let editingSubjectId = null;
+
+subjectForm?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = subjectNameInput.value.trim();
+  const notes = subjectNotesInput.value.trim();
+  if (!name) {
+    showToast("Please enter a subject name.");
+    subjectNameInput.focus();
+    return;
+  }
+  const subjects = getCustomSubjects();
+  const existing = subjects.find((item) => item.name.trim().toLowerCase() === name.toLowerCase());
+  if (existing) {
+    existing.name = name;
+    existing.notes = notes;
+    showToast(`${name} updated.`);
+  } else {
+    subjects.unshift({
+      id: `subj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name,
+      notes,
+    });
+    showToast(`${name} added to your subjects.`);
+  }
+  saveCustomSubjects(subjects);
+  subjectForm.reset();
+  renderSubjectsGrid();
+});
+
+function openSubjectDialog(entry) {
+  editingSubjectId = entry.id || null;
+  document.getElementById("editSubjectName").value = entry.name || "";
+  document.getElementById("editSubjectNotes").value = entry.notes || "";
+  subjectDialog.showModal();
+}
+
+function closeSubjectDialog() {
+  editingSubjectId = null;
+  subjectDialog.close();
+}
+
+document.getElementById("closeSubjectDialog")?.addEventListener("click", closeSubjectDialog);
+subjectDialog?.addEventListener("click", (event) => {
+  if (event.target === subjectDialog) closeSubjectDialog();
+});
+subjectDialog?.addEventListener("cancel", () => {
+  editingSubjectId = null;
+});
+
+subjectEditForm?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = document.getElementById("editSubjectName").value.trim();
+  const notes = document.getElementById("editSubjectNotes").value.trim();
+  if (!name) {
+    showToast("Subject name cannot be blank.");
+    return;
+  }
+  const subjects = getCustomSubjects();
+  const existing = editingSubjectId
+    ? subjects.find((item) => item.id === editingSubjectId)
+    : subjects.find((item) => item.name.trim().toLowerCase() === name.toLowerCase());
+  if (existing) {
+    existing.name = name;
+    existing.notes = notes;
+  } else {
+    subjects.unshift({
+      id: `subj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name,
+      notes,
+    });
+  }
+  saveCustomSubjects(subjects);
+  closeSubjectDialog();
+  renderSubjectsGrid();
+  showToast("Subject saved.");
+});
+
+async function deleteSubject(subjectId) {
+  const subjects = getCustomSubjects();
+  const target = subjects.find((item) => item.id === subjectId);
+  if (!target) return;
+  const confirmed = await openConfirmDialog({
+    kicker: "Remove subject",
+    title: "Delete subject?",
+    message: `Remove "${target.name}" and its saved notes from My courses?`,
+    confirmText: "Delete",
+    danger: true,
+  });
+  if (!confirmed) return;
+  saveCustomSubjects(subjects.filter((item) => item.id !== subjectId));
+  renderSubjectsGrid();
+  showToast("Subject deleted.");
+}
+
 const noteForm = document.getElementById("noteForm");
 const noteSubjectInput = document.getElementById("noteSubject");
 const noteReminderDateInput = document.getElementById("noteReminderDate");
@@ -1299,7 +1472,7 @@ const sessionDialogTitle = document.getElementById("sessionDialogTitle");
 const sessionSubmitButton = document.getElementById("sessionSubmitButton");
 let editingSessionId = null;
 
-function openSessionDialog(session = null) {
+function openSessionDialog(session = null, prefillSubject = "") {
   editingSessionId = session ? session.id : null;
   if (session) {
     sessionDialogKicker.textContent = "Update your plan";
@@ -1314,6 +1487,7 @@ function openSessionDialog(session = null) {
     sessionDialogTitle.textContent = "Add study session";
     sessionSubmitButton.textContent = "Add to planner";
     sessionForm.reset();
+    document.getElementById("sessionSubject").value = prefillSubject || "";
     document.getElementById("sessionDuration").value = "60 minutes";
   }
   sessionDialog.showModal();

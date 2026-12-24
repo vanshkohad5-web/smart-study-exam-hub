@@ -25,7 +25,7 @@
       }
     </script>
     <title>Smart Study & Exam Revision Hub</title>
-    <link rel="stylesheet" href="styles.css?v=6" />
+    <link rel="stylesheet" href="styles.css?v=7" />
   </head>
   <body>
     <main id="loginView" class="login-view">
@@ -196,7 +196,27 @@
             </div>
           </section>
 
-          <section class="page-content" id="subjectsPage"><div class="panel heading-page"><p class="section-kicker">My courses</p><h2>Subjects</h2><p>Track syllabus, notes, and upcoming topics.</p></div><div id="subjectGrid" class="subject-grid"></div></section>
+          <section class="page-content" id="subjectsPage">
+            <div class="panel heading-page">
+              <p class="section-kicker">My courses</p>
+              <h2>Subjects</h2>
+              <p>Type your subjects, syllabus, topics, and study notes below.</p>
+              <form id="subjectForm" class="note-form subject-form" novalidate>
+                <div class="note-form-row subject-form-row">
+                  <label>Subject name
+                    <input id="subjectNameInput" type="text" required maxlength="80" placeholder="e.g. Mathematics, Physics, History" />
+                  </label>
+                </div>
+                <label>Syllabus / topics / notes <span class="optional-label">(write anything)</span>
+                  <textarea id="subjectNotesInput" rows="2" maxlength="600" placeholder="e.g. Chapter 1: Calculus, Chapter 2: Vectors, exam on Friday..."></textarea>
+                </label>
+                <div class="note-form-actions">
+                  <button type="submit" class="primary-button note-submit-button">Add subject</button>
+                </div>
+              </form>
+            </div>
+            <div id="subjectGrid" class="subject-grid"></div>
+          </section>
           <section class="page-content" id="plannerPage">
             <div class="panel heading-page heading-page-row">
               <div>
@@ -341,6 +361,21 @@
       </form>
     </dialog>
 
-    <script src="script.js?v=6"></script>
+    <dialog id="subjectDialog" aria-labelledby="subjectDialogTitle">
+      <form id="subjectEditForm" method="dialog">
+        <div class="dialog-heading">
+          <div>
+            <p class="section-kicker">My courses</p>
+            <h2 id="subjectDialogTitle">Edit subject</h2>
+          </div>
+          <button type="button" class="close-button" id="closeSubjectDialog" aria-label="Close">×</button>
+        </div>
+        <label>Subject name<input id="editSubjectName" type="text" required maxlength="80" placeholder="e.g. Mathematics" /></label>
+        <label>Syllabus / topics / notes<textarea id="editSubjectNotes" rows="4" maxlength="600" placeholder="Write topics, chapters, formulas, or notes for this subject..."></textarea></label>
+        <button class="primary-button" type="submit">Save subject</button>
+      </form>
+    </dialog>
+
+    <script src="script.js?v=7"></script>
   </body>
 </html>
