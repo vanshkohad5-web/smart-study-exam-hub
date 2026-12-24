@@ -99,10 +99,123 @@ form.addEventListener("submit", (event) => {
   authenticate();
 });
 
+const googleLoginDialog = document.getElementById("googleLoginDialog");
+const googleAccountList = document.getElementById("googleAccountList");
+const googleEmailForm = document.getElementById("googleEmailForm");
+const googleEmailInput = document.getElementById("googleEmailInput");
+const googleEmailError = document.getElementById("googleEmailError");
+const GOOGLE_ACCOUNTS_KEY = "smartStudyGoogleAccounts";
+
+function getSavedGoogleAccounts() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(GOOGLE_ACCOUNTS_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveGoogleAccount(account) {
+  const accounts = getSavedGoogleAccounts().filter(
+    (item) => item.email.toLowerCase() !== account.email.toLowerCase()
+  );
+  accounts.unshift(account);
+  localStorage.setItem(GOOGLE_ACCOUNTS_KEY, JSON.stringify(accounts.slice(0, 5)));
+}
+
+function deriveNameFromEmail(address) {
+  const local = address.split("@")[0] || "Student";
+  return local
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function renderGoogleAccounts() {
+  const accounts = getSavedGoogleAccounts();
+  if (!accounts.length) {
+    googleAccountList.innerHTML = "";
+    return;
+  }
+  googleAccountList.innerHTML = accounts
+    .map((account) => {
+      const initials = (account.name || account.email)
+        .split(/\s+/)
+        .map((part) => part[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase();
+      return `
+        <button type="button" class="google-account-item" data-email="${escapeHtml(account.email)}" data-name="${escapeHtml(account.name || "")}">
+          <span class="google-account-avatar">${escapeHtml(initials)}</span>
+          <span class="google-account-meta">
+            <strong>${escapeHtml(account.name || deriveNameFromEmail(account.email))}</strong>
+            <small>${escapeHtml(account.email)}</small>
+          </span>
+          <span class="google-account-arrow" aria-hidden="true">→</span>
+        </button>
+      `;
+    })
+    .join("");
+  googleAccountList.querySelectorAll(".google-account-item").forEach((item) => {
+    item.addEventListener("click", () => {
+      signInWithGoogleEmail(item.dataset.email, item.dataset.name);
+    });
+  });
+}
+
+function signInWithGoogleEmail(rawEmail, rawName) {
+  const address = rawEmail.trim().toLowerCase();
+  const displayName = (rawName || deriveNameFromEmail(address)).trim();
+  saveGoogleAccount({ email: address, name: displayName });
+  if (!apiAvailable()) {
+    authToken = "demo";
+    currentUser = { name: displayName, email: address, provider: "google" };
+    localStorage.setItem("smartStudyToken", authToken);
+    localStorage.setItem("smartStudyUser", JSON.stringify(currentUser));
+    googleLoginDialog.close();
+    openApplication();
+    showToast(`Signed in as ${address}`);
+    return;
+  }
+  email.value = address;
+  googleLoginDialog.close();
+  password.focus();
+  showToast(`Email selected. Enter your password or configure Google OAuth.`);
+}
+
 document.querySelectorAll(".social-button").forEach((button) => {
   button.addEventListener("click", () => {
+    if (button.dataset.provider === "Google") {
+      googleEmailError.textContent = "";
+      googleEmailInput.value = email.value.trim();
+      renderGoogleAccounts();
+      googleLoginDialog.showModal();
+      return;
+    }
     showToast(`${button.dataset.provider} sign-in requires provider credentials.`);
   });
+});
+
+document.getElementById("closeGoogleDialog").addEventListener("click", () => {
+  googleLoginDialog.close();
+});
+
+googleLoginDialog.addEventListener("click", (event) => {
+  if (event.target === googleLoginDialog) googleLoginDialog.close();
+});
+
+googleEmailForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const address = googleEmailInput.value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+    googleEmailError.textContent = "Please enter a valid email address.";
+    googleEmailInput.focus();
+    return;
+  }
+  googleEmailError.textContent = "";
+  signInWithGoogleEmail(address, "");
 });
 
 document.getElementById("forgotButton").addEventListener("click", () => {
@@ -196,6 +309,11 @@ function openApplication() {
     const name = document.querySelector(".profile-card strong");
     if (avatar) avatar.textContent = initials;
     if (name) name.textContent = currentUser.name;
+    const firstName = currentUser.name.split(/\s+/)[0];
+    pageTitles.overview = `Good morning, ${firstName}`;
+    if (document.getElementById("overviewPage")?.classList.contains("active")) {
+      pageTitle.textContent = pageTitles.overview;
+    }
   }
   loadSessions();
   restoreStudyTimer();
