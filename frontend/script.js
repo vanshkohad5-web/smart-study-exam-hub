@@ -100,27 +100,50 @@ form.addEventListener("submit", (event) => {
 });
 
 const googleLoginDialog = document.getElementById("googleLoginDialog");
+const socialDialogKicker = document.getElementById("socialDialogKicker");
 const googleAccountList = document.getElementById("googleAccountList");
 const googleEmailForm = document.getElementById("googleEmailForm");
 const googleEmailInput = document.getElementById("googleEmailInput");
 const googleEmailError = document.getElementById("googleEmailError");
-const GOOGLE_ACCOUNTS_KEY = "smartStudyGoogleAccounts";
+const SOCIAL_PROVIDERS = {
+  Google: {
+    kicker: "Google Sign-In",
+    storageKey: "smartStudyGoogleAccounts",
+    placeholder: "yourname@gmail.com",
+    avatarClass: "",
+    providerId: "google",
+  },
+  Apple: {
+    kicker: "Apple Sign-In",
+    storageKey: "smartStudyAppleAccounts",
+    placeholder: "yourname@icloud.com",
+    avatarClass: "apple",
+    providerId: "apple",
+  },
+};
+let activeSocialProvider = "Google";
 
-function getSavedGoogleAccounts() {
+function getProviderConfig(provider = activeSocialProvider) {
+  return SOCIAL_PROVIDERS[provider] || SOCIAL_PROVIDERS.Google;
+}
+
+function getSavedSocialAccounts(provider = activeSocialProvider) {
+  const { storageKey } = getProviderConfig(provider);
   try {
-    const parsed = JSON.parse(localStorage.getItem(GOOGLE_ACCOUNTS_KEY) || "[]");
+    const parsed = JSON.parse(localStorage.getItem(storageKey) || "[]");
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 }
 
-function saveGoogleAccount(account) {
-  const accounts = getSavedGoogleAccounts().filter(
+function saveSocialAccount(account, provider = activeSocialProvider) {
+  const { storageKey } = getProviderConfig(provider);
+  const accounts = getSavedSocialAccounts(provider).filter(
     (item) => item.email.toLowerCase() !== account.email.toLowerCase()
   );
   accounts.unshift(account);
-  localStorage.setItem(GOOGLE_ACCOUNTS_KEY, JSON.stringify(accounts.slice(0, 5)));
+  localStorage.setItem(storageKey, JSON.stringify(accounts.slice(0, 5)));
 }
 
 function deriveNameFromEmail(address) {
@@ -132,8 +155,9 @@ function deriveNameFromEmail(address) {
     .join(" ");
 }
 
-function renderGoogleAccounts() {
-  const accounts = getSavedGoogleAccounts();
+function renderSocialAccounts(provider = activeSocialProvider) {
+  const config = getProviderConfig(provider);
+  const accounts = getSavedSocialAccounts(provider);
   if (!accounts.length) {
     googleAccountList.innerHTML = "";
     return;
@@ -148,7 +172,7 @@ function renderGoogleAccounts() {
         .toUpperCase();
       return `
         <button type="button" class="google-account-item" data-email="${escapeHtml(account.email)}" data-name="${escapeHtml(account.name || "")}">
-          <span class="google-account-avatar">${escapeHtml(initials)}</span>
+          <span class="google-account-avatar ${config.avatarClass}">${escapeHtml(initials)}</span>
           <span class="google-account-meta">
             <strong>${escapeHtml(account.name || deriveNameFromEmail(account.email))}</strong>
             <small>${escapeHtml(account.email)}</small>
@@ -160,41 +184,44 @@ function renderGoogleAccounts() {
     .join("");
   googleAccountList.querySelectorAll(".google-account-item").forEach((item) => {
     item.addEventListener("click", () => {
-      signInWithGoogleEmail(item.dataset.email, item.dataset.name);
+      signInWithSocialEmail(item.dataset.email, item.dataset.name, provider);
     });
   });
 }
 
-function signInWithGoogleEmail(rawEmail, rawName) {
+function signInWithSocialEmail(rawEmail, rawName, provider = activeSocialProvider) {
+  const config = getProviderConfig(provider);
   const address = rawEmail.trim().toLowerCase();
   const displayName = (rawName || deriveNameFromEmail(address)).trim();
-  saveGoogleAccount({ email: address, name: displayName });
+  saveSocialAccount({ email: address, name: displayName }, provider);
   if (!apiAvailable()) {
     authToken = "demo";
-    currentUser = { name: displayName, email: address, provider: "google" };
+    currentUser = { name: displayName, email: address, provider: config.providerId };
     localStorage.setItem("smartStudyToken", authToken);
     localStorage.setItem("smartStudyUser", JSON.stringify(currentUser));
     googleLoginDialog.close();
     openApplication();
-    showToast(`Signed in as ${address}`);
+    showToast(`Signed in with ${provider} as ${address}`);
     return;
   }
   email.value = address;
   googleLoginDialog.close();
   password.focus();
-  showToast(`Email selected. Enter your password or configure Google OAuth.`);
+  showToast(`${provider} email selected. Enter your password to continue.`);
 }
 
 document.querySelectorAll(".social-button").forEach((button) => {
   button.addEventListener("click", () => {
-    if (button.dataset.provider === "Google") {
-      googleEmailError.textContent = "";
-      googleEmailInput.value = email.value.trim();
-      renderGoogleAccounts();
-      googleLoginDialog.showModal();
-      return;
-    }
-    showToast(`${button.dataset.provider} sign-in requires provider credentials.`);
+    activeSocialProvider = SOCIAL_PROVIDERS[button.dataset.provider]
+      ? button.dataset.provider
+      : "Google";
+    const config = getProviderConfig(activeSocialProvider);
+    socialDialogKicker.textContent = config.kicker;
+    googleEmailInput.placeholder = config.placeholder;
+    googleEmailError.textContent = "";
+    googleEmailInput.value = email.value.trim();
+    renderSocialAccounts(activeSocialProvider);
+    googleLoginDialog.showModal();
   });
 });
 
@@ -215,7 +242,7 @@ googleEmailForm.addEventListener("submit", (event) => {
     return;
   }
   googleEmailError.textContent = "";
-  signInWithGoogleEmail(address, "");
+  signInWithSocialEmail(address, "", activeSocialProvider);
 });
 
 document.getElementById("forgotButton").addEventListener("click", () => {

@@ -25,7 +25,7 @@
       }
     </script>
     <title>Smart Study & Exam Revision Hub</title>
-    <link rel="stylesheet" href="styles.css?v=2" />
+    <link rel="stylesheet" href="styles.css?v=3" />
   </head>
   <body>
     <main id="loginView" class="login-view">
@@ -211,7 +211,7 @@
       <div class="google-dialog-body">
         <div class="dialog-heading">
           <div>
-            <p class="section-kicker">Google Sign-In</p>
+            <p class="section-kicker" id="socialDialogKicker">Google Sign-In</p>
             <h2 id="googleDialogTitle">Choose an account</h2>
           </div>
           <button type="button" class="close-button" id="closeGoogleDialog" aria-label="Close">×</button>
@@ -226,7 +226,7 @@
           </div>
           <small class="error" id="googleEmailError"></small>
         </form>
-        <p class="google-dialog-note" id="googleDialogNote">Demo mode: emails you sign in with are remembered on this device for quick login. Connect a Google OAuth Client ID for live Google account verification.</p>
+        <p class="google-dialog-note" id="googleDialogNote">Demo mode: emails you sign in with are remembered on this device for quick login. Connect OAuth provider credentials for live account verification.</p>
       </div>
     </dialog>
 
@@ -268,6 +268,6 @@
       </form>
     </dialog>
 
-    <script src="script.js?v=2"></script>
+    <script src="script.js?v=3"></script>
   </body>
 </html>
