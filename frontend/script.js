@@ -945,8 +945,53 @@ window.addEventListener("beforeunload", () => {
   }
 });
 
-document.getElementById("profileButton").addEventListener("click", () => {
-  if (!window.confirm("Sign out of Smart Study?")) return;
+const confirmDialog = document.getElementById("confirmDialog");
+const confirmDialogKicker = document.getElementById("confirmDialogKicker");
+const confirmDialogTitle = document.getElementById("confirmDialogTitle");
+const confirmDialogMessage = document.getElementById("confirmDialogMessage");
+const confirmOkButton = document.getElementById("confirmOkButton");
+const confirmCancelButton = document.getElementById("confirmCancelButton");
+let confirmResolver = null;
+
+function openConfirmDialog({ kicker = "Please confirm", title, message, confirmText = "Confirm", danger = false }) {
+  return new Promise((resolve) => {
+    confirmResolver = resolve;
+    confirmDialogKicker.textContent = kicker;
+    confirmDialogTitle.textContent = title;
+    confirmDialogMessage.textContent = message;
+    confirmOkButton.textContent = confirmText;
+    confirmOkButton.classList.toggle("danger", danger);
+    confirmDialog.showModal();
+  });
+}
+
+function resolveConfirmDialog(accepted) {
+  if (confirmDialog.open) confirmDialog.close();
+  const resolver = confirmResolver;
+  confirmResolver = null;
+  if (resolver) resolver(accepted);
+}
+
+confirmOkButton.addEventListener("click", () => resolveConfirmDialog(true));
+confirmCancelButton.addEventListener("click", () => resolveConfirmDialog(false));
+document.getElementById("closeConfirmDialog").addEventListener("click", () => resolveConfirmDialog(false));
+confirmDialog.addEventListener("click", (event) => {
+  if (event.target === confirmDialog) resolveConfirmDialog(false);
+});
+confirmDialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  resolveConfirmDialog(false);
+});
+
+document.getElementById("profileButton").addEventListener("click", async () => {
+  const confirmed = await openConfirmDialog({
+    kicker: "Account",
+    title: "Sign out?",
+    message: "Your study sessions, progress, and graph are saved safely for when you sign back in.",
+    confirmText: "Sign out",
+    danger: false,
+  });
+  if (!confirmed) return;
   if (studyTimer && !timerPaused) {
     timerRemainingSeconds = Math.max(0, Math.ceil((studyTimer.endTime - Date.now()) / 1000));
     flushTimerProgress(true);
@@ -980,17 +1025,48 @@ function renderCards(containerId, cards) {
 
 const sessionDialog = document.getElementById("sessionDialog");
 const sessionForm = document.getElementById("sessionForm");
+const sessionDialogKicker = document.getElementById("sessionDialogKicker");
+const sessionDialogTitle = document.getElementById("sessionDialogTitle");
+const sessionSubmitButton = document.getElementById("sessionSubmitButton");
+let editingSessionId = null;
+
+function openSessionDialog(session = null) {
+  editingSessionId = session ? session.id : null;
+  if (session) {
+    sessionDialogKicker.textContent = "Update your plan";
+    sessionDialogTitle.textContent = "Edit study session";
+    sessionSubmitButton.textContent = "Save changes";
+    document.getElementById("sessionSubject").value = session.subject || "";
+    document.getElementById("sessionTopic").value = session.topic || "";
+    document.getElementById("sessionTime").value = session.time || "";
+    document.getElementById("sessionDuration").value = session.duration || "60 minutes";
+  } else {
+    sessionDialogKicker.textContent = "Plan your time";
+    sessionDialogTitle.textContent = "Add study session";
+    sessionSubmitButton.textContent = "Add to planner";
+    sessionForm.reset();
+    document.getElementById("sessionDuration").value = "60 minutes";
+  }
+  sessionDialog.showModal();
+}
+
+function closeSessionDialog() {
+  editingSessionId = null;
+  sessionDialog.close();
+}
 
 document.getElementById("addSessionButton").addEventListener("click", () => {
-  sessionDialog.showModal();
+  openSessionDialog(null);
 });
 
-document.getElementById("closeDialog").addEventListener("click", () => {
-  sessionDialog.close();
-});
+document.getElementById("closeDialog").addEventListener("click", closeSessionDialog);
 
 sessionDialog.addEventListener("click", (event) => {
-  if (event.target === sessionDialog) sessionDialog.close();
+  if (event.target === sessionDialog) closeSessionDialog();
+});
+
+sessionDialog.addEventListener("cancel", () => {
+  editingSessionId = null;
 });
 
 sessionForm.addEventListener("submit", async (event) => {
@@ -999,7 +1075,15 @@ sessionForm.addEventListener("submit", async (event) => {
   const topic = document.getElementById("sessionTopic").value.trim();
   const time = document.getElementById("sessionTime").value;
   const duration = document.getElementById("sessionDuration").value;
-  if (!subject || !topic || !time) return;
+  if (!subject || !topic || !time) {
+    showToast("Please fill in subject, topic, and time.");
+    return;
+  }
+
+  if (editingSessionId) {
+    await updateSessionDetails(editingSessionId, { subject, topic, time, duration });
+    return;
+  }
 
   if (!apiAvailable()) {
     const newSession = {
@@ -1015,7 +1099,7 @@ sessionForm.addEventListener("submit", async (event) => {
     saveLocalSessions(currentSessions);
     renderSessionList();
     updateDashboard();
-    sessionDialog.close();
+    closeSessionDialog();
     sessionForm.reset();
     showToast("Study session added as Pending.");
     return;
@@ -1024,7 +1108,7 @@ sessionForm.addEventListener("submit", async (event) => {
   const saved = await saveSession({ subject, topic, time, duration });
   if (saved) {
     await loadSessions();
-    sessionDialog.close();
+    closeSessionDialog();
     sessionForm.reset();
     showToast("Study session added as Pending.");
   }
@@ -1154,24 +1238,26 @@ function toggleSessionDone(sessionId) {
   );
 }
 
-async function editSession(sessionId) {
+function editSession(sessionId) {
   const session = currentSessions.find((item) => item.id === sessionId);
   if (!session) return;
-  const subject = window.prompt("Subject", session.subject);
-  if (subject === null) return;
-  const topic = window.prompt("Topic", session.topic);
-  if (topic === null) return;
-  if (!subject.trim() || !topic.trim()) {
-    showToast("Subject and topic cannot be blank.");
-    return;
-  }
+  openSessionDialog(session);
+}
+
+async function updateSessionDetails(sessionId, updates) {
+  const session = currentSessions.find((item) => item.id === sessionId);
+  if (!session) return;
 
   if (!apiAvailable()) {
-    session.subject = subject.trim();
-    session.topic = topic.trim();
+    session.subject = updates.subject;
+    session.topic = updates.topic;
+    session.time = updates.time;
+    session.duration = updates.duration;
     saveLocalSessions(currentSessions);
     renderSessionList();
     updateDashboard();
+    closeSessionDialog();
+    sessionForm.reset();
     showToast("Study session updated.");
     return;
   }
@@ -1180,14 +1266,18 @@ async function editSession(sessionId) {
     const response = await fetch(`/api/sessions/${sessionId}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json", ...authHeaders() },
-      body: JSON.stringify({ subject: subject.trim(), topic: topic.trim() }),
+      body: JSON.stringify(updates),
     });
     if (!response.ok) throw new Error("Session could not be updated");
     const updated = await response.json();
     session.subject = updated.subject;
     session.topic = updated.topic;
+    session.time = updated.time || updates.time;
+    session.duration = updated.duration || updates.duration;
     renderSessionList();
     updateDashboard();
+    closeSessionDialog();
+    sessionForm.reset();
     showToast("Study session updated.");
   } catch (error) {
     showToast(error.message);
@@ -1195,7 +1285,16 @@ async function editSession(sessionId) {
 }
 
 async function deleteSession(sessionId) {
-  if (!window.confirm("Delete this study session?")) return;
+  const session = currentSessions.find((item) => item.id === sessionId);
+  const label = session ? session.subject : "this study session";
+  const confirmed = await openConfirmDialog({
+    kicker: "Remove session",
+    title: "Delete study session?",
+    message: `Remove "${label}" from your plan? This also updates your completed tasks and graph.`,
+    confirmText: "Delete",
+    danger: true,
+  });
+  if (!confirmed) return;
 
   if (!apiAvailable()) {
     currentSessions = currentSessions.filter((item) => item.id !== sessionId);
@@ -1225,7 +1324,7 @@ async function deleteSession(sessionId) {
 }
 
 function escapeHtml(value) {
-  return value.replace(/[&<>"']/g, (character) => ({
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",

@@ -25,7 +25,7 @@
       }
     </script>
     <title>Smart Study & Exam Revision Hub</title>
-    <link rel="stylesheet" href="styles.css?v=4" />
+    <link rel="stylesheet" href="styles.css?v=5" />
   </head>
   <body>
     <main id="loginView" class="login-view">
@@ -230,12 +230,29 @@
 
     <dialog id="sessionDialog">
       <form id="sessionForm" method="dialog">
-        <div class="dialog-heading"><div><p class="section-kicker">Plan your time</p><h2>Add study session</h2></div><button type="button" class="close-button" id="closeDialog" aria-label="Close">×</button></div>
+        <div class="dialog-heading"><div><p class="section-kicker" id="sessionDialogKicker">Plan your time</p><h2 id="sessionDialogTitle">Add study session</h2></div><button type="button" class="close-button" id="closeDialog" aria-label="Close">×</button></div>
         <label>Subject<input id="sessionSubject" required placeholder="e.g. Mathematics" /></label>
         <label>Topic<input id="sessionTopic" required placeholder="e.g. Differential equations" /></label>
         <div class="dialog-row"><label>Time<input id="sessionTime" type="time" required /></label><label>Duration<select id="sessionDuration"><option>30 minutes</option><option selected>60 minutes</option><option>90 minutes</option><option>120 minutes</option></select></label></div>
-        <button class="primary-button" type="submit">Add to planner</button>
+        <button class="primary-button" id="sessionSubmitButton" type="submit">Add to planner</button>
       </form>
+    </dialog>
+
+    <dialog id="confirmDialog" aria-labelledby="confirmDialogTitle">
+      <div class="confirm-dialog-body">
+        <div class="dialog-heading">
+          <div>
+            <p class="section-kicker" id="confirmDialogKicker">Please confirm</p>
+            <h2 id="confirmDialogTitle">Are you sure?</h2>
+          </div>
+          <button type="button" class="close-button" id="closeConfirmDialog" aria-label="Close">×</button>
+        </div>
+        <p class="confirm-dialog-message" id="confirmDialogMessage"></p>
+        <div class="confirm-dialog-actions">
+          <button type="button" class="secondary-button" id="confirmCancelButton">Cancel</button>
+          <button type="button" class="primary-button" id="confirmOkButton">Confirm</button>
+        </div>
+      </div>
     </dialog>
 
     <dialog id="timerDialog">
@@ -266,6 +283,6 @@
       </form>
     </dialog>
 
-    <script src="script.js?v=4"></script>
+    <script src="script.js?v=5"></script>
   </body>
 </html>
