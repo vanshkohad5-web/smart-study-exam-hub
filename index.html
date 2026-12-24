@@ -207,6 +207,29 @@
       <div class="overlay" id="overlay"></div>
     </div>
 
+    <dialog id="googleLoginDialog" aria-labelledby="googleDialogTitle">
+      <div class="google-dialog-body">
+        <div class="dialog-heading">
+          <div>
+            <p class="section-kicker">Google Sign-In</p>
+            <h2 id="googleDialogTitle">Choose an account</h2>
+          </div>
+          <button type="button" class="close-button" id="closeGoogleDialog" aria-label="Close">×</button>
+        </div>
+        <p class="google-dialog-subtitle">to continue to <strong>Smart Study</strong></p>
+        <div class="google-account-list" id="googleAccountList"></div>
+        <form id="googleEmailForm" novalidate>
+          <label for="googleEmailInput">Use another email account</label>
+          <div class="google-email-row">
+            <input id="googleEmailInput" type="email" autocomplete="email" placeholder="yourname@gmail.com" required />
+            <button class="primary-button google-submit-btn" type="submit">Continue</button>
+          </div>
+          <small class="error" id="googleEmailError"></small>
+        </form>
+        <p class="google-dialog-note" id="googleDialogNote">Demo mode: emails you sign in with are remembered on this device for quick login. Connect a Google OAuth Client ID for live Google account verification.</p>
+      </div>
+    </dialog>
+
     <dialog id="sessionDialog">
       <form id="sessionForm" method="dialog">
         <div class="dialog-heading"><div><p class="section-kicker">Plan your time</p><h2>Add study session</h2></div><button type="button" class="close-button" id="closeDialog" aria-label="Close">×</button></div>
