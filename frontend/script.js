@@ -580,6 +580,7 @@ function updateDashboard() {
   }
 
   renderSecondaryTabs(weekTotalSeconds, goalPercent, streak, best, tasksDone, tasksTotal);
+  renderNotes();
 }
 
 function renderSecondaryTabs(weekTotalSeconds, goalPercent, streak, best, tasksDone, tasksTotal) {
@@ -587,13 +588,34 @@ function renderSecondaryTabs(weekTotalSeconds, goalPercent, streak, best, tasksD
 
   if (!currentSessions.length) {
     renderCards("subjectGrid", [
-      { icon: "＋", name: "No subjects yet", detail: "Add a study session to build your subject list.", tone: "lavender" },
+      {
+        icon: "＋",
+        name: "No subjects yet",
+        detail: "Click here to add your first study session and build your subject list.",
+        tone: "lavender",
+        cta: "Add subject →",
+        onClick: () => openSessionDialog(null),
+      },
     ]);
     renderCards("plannerGrid", [
-      { icon: "◷", name: "Fresh schedule", detail: "Your planned study sessions will appear here.", tone: "peach" },
+      {
+        icon: "◷",
+        name: "Fresh schedule",
+        detail: "Click here to create your fresh study schedule and start tracking hours.",
+        tone: "peach",
+        cta: "Create schedule →",
+        onClick: () => openSessionDialog(null),
+      },
     ]);
     renderCards("revisionGrid", [
-      { icon: "✓", name: "Nothing pending", detail: "Pending subjects you still need to finish will appear here.", tone: "sage" },
+      {
+        icon: "✓",
+        name: "Nothing pending",
+        detail: "Pending subjects you still need to finish will appear here.",
+        tone: "sage",
+        cta: "Open planner →",
+        onClick: () => openPage("planner"),
+      },
     ]);
   } else {
     const bySubject = new Map();
@@ -613,20 +635,38 @@ function renderSecondaryTabs(weekTotalSeconds, goalPercent, streak, best, tasksD
         tone: tones[idx % tones.length],
         badge: entry.done === entry.total ? "Done" : "Pending",
         badgeDone: entry.done === entry.total,
+        cta: "View in planner →",
+        onClick: () => openPage("planner"),
       }))
     );
 
-    renderCards(
-      "plannerGrid",
-      currentSessions.map((session, idx) => ({
-        icon: escapeHtml(formatTime(session.time).split(":")[0] || "•"),
-        name: escapeHtml(session.subject),
-        detail: `${escapeHtml(session.topic)} · ${escapeHtml(session.duration || "60 minutes")}`,
-        tone: tones[idx % tones.length],
-        badge: session.done ? "Done" : "Pending",
-        badgeDone: session.done,
-      }))
-    );
+    const plannerGrid = document.getElementById("plannerGrid");
+    if (plannerGrid) {
+      plannerGrid.innerHTML = "";
+      currentSessions.forEach((session, idx) => {
+        const card = document.createElement("article");
+        card.className = "resource-card is-clickable";
+        const isDone = Boolean(session.done);
+        card.innerHTML = `
+          <span class="resource-icon ${tones[idx % tones.length]}">${escapeHtml(formatTime(session.time).split(":")[0] || "•")}</span>
+          <h3>${escapeHtml(session.subject)}</h3>
+          <p>${escapeHtml(session.topic)} · ${escapeHtml(session.duration || "60 minutes")} · ${escapeHtml(formatTime(session.time))}</p>
+          <div class="card-actions">
+            <button type="button" class="status-toggle${isDone ? " done" : ""}" aria-pressed="${isDone ? "true" : "false"}">${isDone ? "✓ Done" : "Pending"}</button>
+            <button type="button" class="row-action edit-card">Edit</button>
+            <button type="button" class="row-action delete-session delete-card">Delete</button>
+          </div>
+        `;
+        card.addEventListener("click", (event) => {
+          if (event.target.closest("button")) return;
+          openSessionDialog(session);
+        });
+        card.querySelector(".status-toggle")?.addEventListener("click", () => toggleSessionDone(session.id));
+        card.querySelector(".edit-card")?.addEventListener("click", () => editSession(session.id));
+        card.querySelector(".delete-card")?.addEventListener("click", () => deleteSession(session.id));
+        plannerGrid.appendChild(card);
+      });
+    }
 
     const pending = currentSessions.filter((session) => !session.done);
     renderCards(
@@ -639,8 +679,19 @@ function renderSecondaryTabs(weekTotalSeconds, goalPercent, streak, best, tasksD
             tone: tones[idx % tones.length],
             badge: "Pending",
             badgeDone: false,
+            cta: "Mark done ✓",
+            onClick: () => toggleSessionDone(session.id),
           }))
-        : [{ icon: "✓", name: "All done!", detail: "You marked every planned subject as done.", tone: "sage", badge: "Done", badgeDone: true }]
+        : [{
+            icon: "✓",
+            name: "All done!",
+            detail: "You marked every planned subject as done.",
+            tone: "sage",
+            badge: "Done",
+            badgeDone: true,
+            cta: "Add another →",
+            onClick: () => openSessionDialog(null),
+          }]
     );
   }
 
@@ -722,7 +773,20 @@ document.getElementById("menuButton").addEventListener("click", () => {
 overlay.addEventListener("click", closeMobileNavigation);
 
 document.getElementById("notificationButton").addEventListener("click", () => {
-  showToast("You’re all caught up.");
+  const pendingNotes = getNotes().filter((note) => !note.done);
+  const dueNotes = pendingNotes.filter((note) => note.reminderDate && note.reminderDate <= formatDateKey());
+  const pendingSessions = currentSessions.filter((session) => !session.done).length;
+  if (dueNotes.length) {
+    showToast(`${dueNotes.length} reminder note${dueNotes.length === 1 ? "" : "s"} due in Study planner.`);
+    openPage("planner");
+  } else if (pendingNotes.length) {
+    showToast(`${pendingNotes.length} missed-subject note${pendingNotes.length === 1 ? "" : "s"} pending.`);
+    openPage("planner");
+  } else if (pendingSessions) {
+    showToast(`${pendingSessions} pending study session${pendingSessions === 1 ? "" : "s"} left today.`);
+  } else {
+    showToast("You’re all caught up.");
+  }
 });
 
 const timerDialog = document.getElementById("timerDialog");
@@ -1013,14 +1077,219 @@ document.getElementById("profileButton").addEventListener("click", async () => {
 function renderCards(containerId, cards) {
   const container = document.getElementById(containerId);
   if (!container) return;
-  container.innerHTML = cards.map((card) => `
-    <article class="resource-card">
+  container.innerHTML = "";
+  cards.forEach((card) => {
+    const clickable = typeof card.onClick === "function";
+    const element = document.createElement(clickable ? "button" : "article");
+    if (clickable) element.type = "button";
+    element.className = `resource-card${clickable ? " is-clickable" : ""}`;
+    element.innerHTML = `
       <span class="resource-icon ${card.tone}">${card.icon}</span>
       <h3>${card.name}</h3>
       <p>${card.detail}</p>
       ${card.badge ? `<span class="resource-status${card.badgeDone ? " done" : ""}">${card.badge}</span>` : ""}
-    </article>
-  `).join("");
+      ${card.cta ? `<span class="card-cta">${card.cta}</span>` : ""}
+    `;
+    if (clickable) {
+      element.addEventListener("click", card.onClick);
+    }
+    container.appendChild(element);
+  });
+}
+
+document.getElementById("plannerAddSessionButton")?.addEventListener("click", () => {
+  openSessionDialog(null);
+});
+
+const noteForm = document.getElementById("noteForm");
+const noteSubjectInput = document.getElementById("noteSubject");
+const noteReminderDateInput = document.getElementById("noteReminderDate");
+const noteContentInput = document.getElementById("noteContent");
+const notesListEl = document.getElementById("notesList");
+const notesBadgeEl = document.getElementById("notesBadge");
+const noteDialog = document.getElementById("noteDialog");
+const noteEditForm = document.getElementById("noteEditForm");
+let editingNoteId = null;
+
+function getNotes() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(userStorageKey("notes")) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveNotes(notes) {
+  localStorage.setItem(userStorageKey("notes"), JSON.stringify(notes));
+}
+
+function formatReadableDate(dateKey) {
+  if (!dateKey) return "";
+  const [year, month, day] = dateKey.split("-").map(Number);
+  if (!year || !month || !day) return dateKey;
+  return new Date(year, month - 1, day).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function renderNotes() {
+  if (!notesListEl || !notesBadgeEl) return;
+  const notes = getNotes();
+  const pendingCount = notes.filter((note) => !note.done).length;
+  const todayKey = formatDateKey();
+  const dueCount = notes.filter((note) => !note.done && note.reminderDate && note.reminderDate <= todayKey).length;
+
+  notesBadgeEl.classList.toggle("has-pending", pendingCount > 0);
+  notesBadgeEl.textContent = pendingCount === 0
+    ? "All clear"
+    : dueCount > 0
+      ? `${dueCount} due · ${pendingCount} pending`
+      : `${pendingCount} pending`;
+
+  const dot = document.querySelector(".notification-dot");
+  if (dot) {
+    dot.style.visibility = dueCount > 0 || pendingCount > 0 ? "visible" : "hidden";
+  }
+
+  if (!notes.length) {
+    notesListEl.innerHTML = '<p class="empty-state">No notes yet. Add a reminder if you miss a subject.</p>';
+    return;
+  }
+
+  notesListEl.innerHTML = "";
+  notes.forEach((note) => {
+    const isDone = Boolean(note.done);
+    let dueHtml = "";
+    if (note.reminderDate) {
+      let dueClass = "";
+      let dueText = `Reminder: ${formatReadableDate(note.reminderDate)}`;
+      if (!isDone && note.reminderDate < todayKey) {
+        dueClass = " overdue";
+        dueText = `Overdue · ${formatReadableDate(note.reminderDate)}`;
+      } else if (!isDone && note.reminderDate === todayKey) {
+        dueClass = " due";
+        dueText = "Due today";
+      }
+      dueHtml = `<span class="note-due-pill${dueClass}">${escapeHtml(dueText)}</span>`;
+    }
+    const card = document.createElement("article");
+    card.className = `note-card${isDone ? " done" : ""}`;
+    card.innerHTML = `
+      <div class="note-card-main">
+        <div class="note-card-header">
+          <span class="note-subject-pill">${escapeHtml(note.subject)}</span>
+          ${dueHtml}
+        </div>
+        <p class="note-card-text">${escapeHtml(note.content)}</p>
+      </div>
+      <div class="note-card-actions">
+        <button type="button" class="status-toggle${isDone ? " done" : ""}" aria-pressed="${isDone ? "true" : "false"}">${isDone ? "✓ Completed" : "Pending"}</button>
+        <button type="button" class="row-action edit-note">Edit</button>
+        <button type="button" class="row-action delete-session delete-note">Delete</button>
+      </div>
+    `;
+    card.querySelector(".status-toggle")?.addEventListener("click", () => toggleNoteDone(note.id));
+    card.querySelector(".edit-note")?.addEventListener("click", () => openNoteDialog(note));
+    card.querySelector(".delete-note")?.addEventListener("click", () => deleteNote(note.id));
+    notesListEl.appendChild(card);
+  });
+}
+
+noteForm?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const subject = noteSubjectInput.value.trim();
+  const content = noteContentInput.value.trim();
+  const reminderDate = noteReminderDateInput.value;
+  if (!subject || !content) {
+    showToast("Please enter both a subject and a note.");
+    return;
+  }
+  const notes = getNotes();
+  notes.unshift({
+    id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    subject,
+    content,
+    reminderDate: reminderDate || "",
+    done: false,
+    createdAt: formatDateKey(),
+  });
+  saveNotes(notes);
+  noteForm.reset();
+  renderNotes();
+  showToast("Reminder note saved.");
+});
+
+function toggleNoteDone(noteId) {
+  const notes = getNotes();
+  const note = notes.find((item) => item.id === noteId);
+  if (!note) return;
+  note.done = !note.done;
+  saveNotes(notes);
+  renderNotes();
+  showToast(note.done ? `${note.subject} note marked completed.` : `${note.subject} note marked pending.`);
+}
+
+function openNoteDialog(note) {
+  editingNoteId = note.id;
+  document.getElementById("editNoteSubject").value = note.subject || "";
+  document.getElementById("editNoteReminderDate").value = note.reminderDate || "";
+  document.getElementById("editNoteContent").value = note.content || "";
+  noteDialog.showModal();
+}
+
+function closeNoteDialog() {
+  editingNoteId = null;
+  noteDialog.close();
+}
+
+document.getElementById("closeNoteDialog")?.addEventListener("click", closeNoteDialog);
+noteDialog?.addEventListener("click", (event) => {
+  if (event.target === noteDialog) closeNoteDialog();
+});
+noteDialog?.addEventListener("cancel", () => {
+  editingNoteId = null;
+});
+
+noteEditForm?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!editingNoteId) return;
+  const subject = document.getElementById("editNoteSubject").value.trim();
+  const content = document.getElementById("editNoteContent").value.trim();
+  const reminderDate = document.getElementById("editNoteReminderDate").value;
+  if (!subject || !content) {
+    showToast("Subject and note cannot be blank.");
+    return;
+  }
+  const notes = getNotes();
+  const note = notes.find((item) => item.id === editingNoteId);
+  if (note) {
+    note.subject = subject;
+    note.content = content;
+    note.reminderDate = reminderDate || "";
+    saveNotes(notes);
+  }
+  closeNoteDialog();
+  renderNotes();
+  showToast("Note updated.");
+});
+
+async function deleteNote(noteId) {
+  const notes = getNotes();
+  const note = notes.find((item) => item.id === noteId);
+  const label = note ? note.subject : "this note";
+  const confirmed = await openConfirmDialog({
+    kicker: "Remove note",
+    title: "Delete reminder note?",
+    message: `Remove the saved note for "${label}"?`,
+    confirmText: "Delete",
+    danger: true,
+  });
+  if (!confirmed) return;
+  saveNotes(notes.filter((item) => item.id !== noteId));
+  renderNotes();
+  showToast("Note deleted.");
 }
 
 const sessionDialog = document.getElementById("sessionDialog");

@@ -25,7 +25,7 @@
       }
     </script>
     <title>Smart Study & Exam Revision Hub</title>
-    <link rel="stylesheet" href="styles.css?v=5" />
+    <link rel="stylesheet" href="styles.css?v=6" />
   </head>
   <body>
     <main id="loginView" class="login-view">
@@ -197,7 +197,49 @@
           </section>
 
           <section class="page-content" id="subjectsPage"><div class="panel heading-page"><p class="section-kicker">My courses</p><h2>Subjects</h2><p>Track syllabus, notes, and upcoming topics.</p></div><div id="subjectGrid" class="subject-grid"></div></section>
-          <section class="page-content" id="plannerPage"><div class="panel heading-page"><p class="section-kicker">This week</p><h2>Study planner</h2><p>Your sessions and tasks, arranged at a calm pace.</p></div><div id="plannerGrid" class="subject-grid"></div></section>
+          <section class="page-content" id="plannerPage">
+            <div class="panel heading-page heading-page-row">
+              <div>
+                <p class="section-kicker">This week</p>
+                <h2>Study planner</h2>
+                <p>Your sessions and tasks, arranged at a calm pace.</p>
+              </div>
+              <button type="button" class="add-button" id="plannerAddSessionButton"><span>＋</span><span>Add session</span></button>
+            </div>
+            <div id="plannerGrid" class="subject-grid"></div>
+
+            <section class="panel notes-panel" id="notesSection" aria-labelledby="notesHeading">
+              <div class="panel-heading notes-heading">
+                <div>
+                  <p class="section-kicker">Missed a subject?</p>
+                  <h2 id="notesHeading">Notes &amp; reminders</h2>
+                </div>
+                <span class="notes-badge" id="notesBadge">All clear</span>
+              </div>
+              <p class="notes-subtitle">Save a note for any missed subject or topic so you remember to finish it later.</p>
+
+              <form id="noteForm" class="note-form" novalidate>
+                <div class="note-form-row">
+                  <label>Subject
+                    <input id="noteSubject" type="text" required maxlength="80" placeholder="e.g. Physics" />
+                  </label>
+                  <label>Remind on <span class="optional-label">(optional)</span>
+                    <input id="noteReminderDate" type="date" />
+                  </label>
+                </div>
+                <label>Note
+                  <textarea id="noteContent" rows="2" required maxlength="400" placeholder="e.g. Missed thermodynamics lecture — revise chapter 5 and solve 5 problems"></textarea>
+                </label>
+                <div class="note-form-actions">
+                  <button type="submit" class="primary-button note-submit-button">Save note</button>
+                </div>
+              </form>
+
+              <div class="notes-list" id="notesList">
+                <p class="empty-state">No notes yet. Add a reminder if you miss a subject.</p>
+              </div>
+            </section>
+          </section>
           <section class="page-content" id="revisionPage"><div class="panel heading-page"><p class="section-kicker">Memory practice</p><h2>Revision</h2><p>Revisit difficult concepts with spaced practice.</p></div><div id="revisionGrid" class="subject-grid"></div></section>
           <section class="page-content" id="progressPage"><div class="panel heading-page"><p class="section-kicker">Learning insights</p><h2>Progress</h2><p>Small steps become meaningful results.</p></div><div id="progressGrid" class="subject-grid"></div></section>
         </div>
@@ -283,6 +325,22 @@
       </form>
     </dialog>
 
-    <script src="script.js?v=5"></script>
+    <dialog id="noteDialog" aria-labelledby="noteDialogTitle">
+      <form id="noteEditForm" method="dialog">
+        <div class="dialog-heading">
+          <div>
+            <p class="section-kicker">Update reminder</p>
+            <h2 id="noteDialogTitle">Edit note</h2>
+          </div>
+          <button type="button" class="close-button" id="closeNoteDialog" aria-label="Close">×</button>
+        </div>
+        <label>Subject<input id="editNoteSubject" type="text" required maxlength="80" placeholder="e.g. Physics" /></label>
+        <label>Remind on <span class="optional-label">(optional)</span><input id="editNoteReminderDate" type="date" /></label>
+        <label>Note<textarea id="editNoteContent" rows="3" required maxlength="400" placeholder="Write your reminder note..."></textarea></label>
+        <button class="primary-button" type="submit">Save changes</button>
+      </form>
+    </dialog>
+
+    <script src="script.js?v=6"></script>
   </body>
 </html>
