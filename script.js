@@ -15,7 +15,11 @@ let timerMutedNotifications = true;
 let timerInterval = null;
 
 function apiAvailable() {
-  return window.location.port !== "4173";
+  return (
+    window.location.protocol !== "file:" &&
+    window.location.port !== "4173" &&
+    !window.location.hostname.endsWith(".github.io")
+  );
 }
 
 function authHeaders() {
@@ -153,7 +157,11 @@ async function authenticate() {
     currentUser = { name: payload.name || "Aarav Rao", email: payload.email };
     localStorage.setItem("smartStudyToken", authToken);
     localStorage.setItem("smartStudyUser", JSON.stringify(currentUser));
-    window.setTimeout(openApplication, 300);
+    window.setTimeout(() => {
+      primaryButton.classList.remove("loading");
+      primaryButton.querySelector("span").textContent = authMode === "register" ? "Create account" : "Sign in";
+      openApplication();
+    }, 300);
     return;
   }
 
