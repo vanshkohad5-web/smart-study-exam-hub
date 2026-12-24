@@ -25,12 +25,19 @@
       }
     </script>
     <title>Smart Study & Exam Revision Hub</title>
-    <link rel="stylesheet" href="styles.css?v=8" />
+    <link rel="stylesheet" href="styles.css?v=9" />
   </head>
   <body>
     <div class="login-utility-bar" aria-label="Clock and theme controls">
       <time class="live-clock-pill" id="loginClock">--:--:-- --</time>
-      <button type="button" class="theme-toggle-btn" id="loginThemeToggle" aria-label="Switch theme">Auto · Light</button>
+      <label class="theme-select-wrap" aria-label="Choose theme">
+        <select class="theme-select" id="loginThemeSelect">
+          <option value="auto">Auto (by time)</option>
+          <option value="light">☀️ Light</option>
+          <option value="evening">🌈 Evening</option>
+          <option value="dark">🌙 Dark</option>
+        </select>
+      </label>
     </div>
     <main id="loginView" class="login-view">
       <section class="login-card" aria-label="Login">
@@ -153,7 +160,14 @@
             <h1 id="pageTitle">Good morning, Aarav</h1>
           </div>
           <div class="top-actions">
-            <button type="button" class="theme-toggle-btn" id="themeToggleButton" aria-label="Switch theme">Auto · Light</button>
+            <label class="theme-select-wrap" aria-label="Choose theme">
+              <select class="theme-select" id="themeSelect">
+                <option value="auto">Auto (by time)</option>
+                <option value="light">☀️ Light</option>
+                <option value="evening">🌈 Evening</option>
+                <option value="dark">🌙 Dark</option>
+              </select>
+            </label>
             <button class="icon-action" id="notificationButton" aria-label="Notifications">♢<span class="notification-dot"></span></button>
             <button class="timer-button" id="openTimerButton" type="button"><span class="timer-icon">◷</span><span id="timerButtonText">Start timer</span></button>
             <button class="add-button" id="addSessionButton"><span>＋</span><span>Add study session</span></button>
@@ -384,6 +398,6 @@
       </form>
     </dialog>
 
-    <script src="script.js?v=8"></script>
+    <script src="script.js?v=9"></script>
   </body>
 </html>

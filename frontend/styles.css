@@ -427,9 +427,10 @@ body,.login-view,.login-card,.form-panel,.app-view,.sidebar,.topbar,.panel,.stat
   color:#85d1a6;
 }
 
+.theme-select-wrap{display:inline-flex;align-items:center}.theme-select{height:38px;border:1px solid #dde1d5;border-radius:999px;padding:0 12px;color:#4f5568;background:rgba(255,255,255,.92);font-size:12px;font-weight:750;cursor:pointer;outline:0;transition:160ms ease}.theme-select:hover,.theme-select:focus{border-color:#bfc5ed;color:#4e58a7;background:#f4f5ff}.login-utility-bar .theme-select{height:30px;padding:0 9px;font-size:11px}:root[data-theme="evening"] .theme-select{background:rgba(255,255,255,.88);border-color:rgba(195,182,226,.55);color:#3a3558}:root[data-theme="dark"] .theme-select{background:#181d30;border-color:#2d3552;color:#e4e8f5}:root[data-theme="dark"] .theme-select:hover,:root[data-theme="dark"] .theme-select:focus{background:#242b45;border-color:#4c5787;color:#b6beff}
 @media(max-width:600px){
   .topbar{height:auto;min-height:92px;padding:16px}
   .top-actions{gap:6px}
-  .theme-toggle-btn{height:36px;padding:0 9px;font-size:11px}
+  .theme-select{height:36px;padding:0 8px;font-size:11px;max-width:110px}
   .login-utility-bar{top:10px;right:10px}
 }

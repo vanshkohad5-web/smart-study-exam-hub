@@ -829,30 +829,38 @@ function applyTheme(date = new Date()) {
   const activeTheme = mode === "auto" ? getAutoThemeForHour(date.getHours()) : mode;
   document.documentElement.setAttribute("data-theme", activeTheme);
 
-  const label = mode === "auto"
-    ? `Auto · ${THEME_LABELS[activeTheme]}`
-    : THEME_LABELS[activeTheme];
-  const appBtn = document.getElementById("themeToggleButton");
-  const loginBtn = document.getElementById("loginThemeToggle");
-  if (appBtn) appBtn.textContent = label;
-  if (loginBtn) loginBtn.textContent = label;
+  const appSelect = document.getElementById("themeSelect");
+  const loginSelect = document.getElementById("loginThemeSelect");
+  const autoOptionLabel = `Auto (${activeTheme === "evening" ? "Evening" : activeTheme.charAt(0).toUpperCase() + activeTheme.slice(1)})`;
+
+  [appSelect, loginSelect].forEach((select) => {
+    if (!select) return;
+    if (select.value !== mode) select.value = mode;
+    const autoOption = select.querySelector('option[value="auto"]');
+    if (autoOption && autoOption.textContent !== autoOptionLabel) {
+      autoOption.textContent = autoOptionLabel;
+    }
+  });
 }
 
-function cycleThemeMode() {
-  const current = getThemeMode();
-  const next = THEME_MODES[(THEME_MODES.indexOf(current) + 1) % THEME_MODES.length];
+function setThemeMode(next) {
+  if (!THEME_MODES.includes(next)) return;
   localStorage.setItem(THEME_MODE_KEY, next);
   applyTheme();
   const resolved = next === "auto" ? getAutoThemeForHour(new Date().getHours()) : next;
   showToast(
     next === "auto"
       ? `Theme set to Auto (${resolved} right now).`
-      : `Previewing ${next === "evening" ? "Evening pastel rainbow" : next} theme.`
+      : `${next === "evening" ? "Evening pastel rainbow" : next.charAt(0).toUpperCase() + next.slice(1)} theme enabled.`
   );
 }
 
-document.getElementById("themeToggleButton")?.addEventListener("click", cycleThemeMode);
-document.getElementById("loginThemeToggle")?.addEventListener("click", cycleThemeMode);
+document.getElementById("themeSelect")?.addEventListener("change", (event) => {
+  setThemeMode(event.target.value);
+});
+document.getElementById("loginThemeSelect")?.addEventListener("change", (event) => {
+  setThemeMode(event.target.value);
+});
 
 const dateLine = document.getElementById("dateLine");
 const liveClock = document.getElementById("liveClock");
