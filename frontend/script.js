@@ -287,14 +287,43 @@ document.getElementById("signupButton").addEventListener("click", () => {
   document.getElementById("signupButton").textContent = authMode === "register" ? "Back to sign in" : "Create account";
 });
 
+function getSavedUserProfiles() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem("smartStudyUserProfiles") || "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveUserProfileName(rawEmail, rawName) {
+  const key = String(rawEmail || "").trim().toLowerCase();
+  const name = String(rawName || "").trim();
+  if (!key || !name) return;
+  const profiles = getSavedUserProfiles();
+  profiles[key] = name;
+  localStorage.setItem("smartStudyUserProfiles", JSON.stringify(profiles));
+}
+
+function resolveUserDisplayName(rawEmail, rawName) {
+  const trimmed = String(rawName || "").trim();
+  if (trimmed) return trimmed;
+  const key = String(rawEmail || "").trim().toLowerCase();
+  const profiles = getSavedUserProfiles();
+  if (profiles[key]) return profiles[key];
+  return deriveNameFromEmail(rawEmail);
+}
+
 async function authenticate() {
   const payload = authMode === "register"
     ? { name: document.getElementById("fullName").value.trim(), email: email.value.trim(), password: password.value }
     : { email: email.value.trim(), password: password.value };
 
   if (!apiAvailable()) {
+    const displayName = resolveUserDisplayName(payload.email, payload.name);
+    if (payload.name) saveUserProfileName(payload.email, payload.name);
     authToken = "demo";
-    currentUser = { name: payload.name || "Aarav Rao", email: payload.email };
+    currentUser = { name: displayName, email: payload.email.toLowerCase() };
     localStorage.setItem("smartStudyToken", authToken);
     localStorage.setItem("smartStudyUser", JSON.stringify(currentUser));
     window.setTimeout(() => {
@@ -863,7 +892,7 @@ const loginClock = document.getElementById("loginClock");
 const navItems = document.querySelectorAll(".nav-item");
 const pageTitle = document.getElementById("pageTitle");
 const pageTitles = {
-  overview: `${getTimeGreeting()}, Aarav`,
+  overview: `${getTimeGreeting()}, Student`,
   subjects: "Your subjects",
   planner: "Study planner",
   revision: "Revision room",
@@ -892,7 +921,11 @@ function updateLiveClockAndTheme() {
 
   applyTheme(now);
 
-  const firstName = currentUser?.name ? currentUser.name.split(/\s+/)[0] : "Aarav";
+  const firstName = currentUser?.name
+    ? currentUser.name.split(/\s+/)[0]
+    : currentUser?.email
+      ? deriveNameFromEmail(currentUser.email).split(/\s+/)[0]
+      : "Student";
   const nextGreeting = `${getTimeGreeting(now)}, ${firstName}`;
   if (pageTitles.overview !== nextGreeting) {
     pageTitles.overview = nextGreeting;
