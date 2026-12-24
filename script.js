@@ -326,6 +326,331 @@ async function authenticate() {
   }
 }
 
+const WEEKLY_GOAL_HOURS = 25;
+let currentSessions = [];
+
+function userStorageKey(suffix) {
+  const identity = (currentUser?.email || "guest").toLowerCase().trim();
+  return `smartStudy_${suffix}_${identity}`;
+}
+
+function formatDateKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function parseDurationMinutes(duration) {
+  const match = String(duration || "").match(/(\d+)/);
+  return match ? Number(match[1]) : 0;
+}
+
+function formatStudyDuration(totalSeconds) {
+  const totalMinutes = Math.max(0, Math.floor(totalSeconds / 60));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${hours}h ${minutes}m`;
+}
+
+function formatShortBarDuration(totalSeconds) {
+  if (totalSeconds <= 0) return "";
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  if (totalMinutes < 1) return "<1m";
+  if (totalMinutes < 60) return `${totalMinutes}m`;
+  const hours = totalSeconds / 3600;
+  return `${Number.isInteger(hours) ? hours : hours.toFixed(1)}h`;
+}
+
+function getStudyLog() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(userStorageKey("studyLog")) || "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveStudyLog(log) {
+  localStorage.setItem(userStorageKey("studyLog"), JSON.stringify(log));
+}
+
+function addStudySeconds(seconds, dateKey = formatDateKey()) {
+  const safeSeconds = Math.max(0, Math.floor(seconds));
+  if (safeSeconds <= 0) return;
+  const log = getStudyLog();
+  log[dateKey] = (Number(log[dateKey]) || 0) + safeSeconds;
+  saveStudyLog(log);
+}
+
+function getSessionStatusMap() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(userStorageKey("sessionStatus")) || "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveSessionStatusMap(map) {
+  localStorage.setItem(userStorageKey("sessionStatus"), JSON.stringify(map));
+}
+
+function getLocalSessions() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(userStorageKey("sessions")) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalSessions(sessions) {
+  localStorage.setItem(userStorageKey("sessions"), JSON.stringify(sessions));
+}
+
+function getDayStudySeconds(dateKey, log = getStudyLog()) {
+  const timerSeconds = Number(log[dateKey]) || 0;
+  const completedSessionSeconds = currentSessions.reduce((sum, session) => {
+    if (session.done && session.completedDate === dateKey) {
+      return sum + parseDurationMinutes(session.duration) * 60;
+    }
+    return sum;
+  }, 0);
+  return timerSeconds + completedSessionSeconds;
+}
+
+function computeStreak(log) {
+  let streak = 0;
+  const cursor = new Date();
+  cursor.setHours(12, 0, 0, 0);
+  if (getDayStudySeconds(formatDateKey(cursor), log) <= 0) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (getDayStudySeconds(formatDateKey(cursor), log) > 0) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+    if (streak > 3650) break;
+  }
+  const bestKey = userStorageKey("bestStreak");
+  const savedBest = Number(localStorage.getItem(bestKey)) || 0;
+  const best = Math.max(savedBest, streak);
+  if (best !== savedBest) {
+    localStorage.setItem(bestKey, String(best));
+  }
+  return { streak, best };
+}
+
+function getCurrentWeekDays() {
+  const now = new Date();
+  now.setHours(12, 0, 0, 0);
+  const mondayOffset = (now.getDay() + 6) % 7;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - mondayOffset);
+  const labels = ["M", "T", "W", "T", "F", "S", "S"];
+  const fullNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  return labels.map((label, index) => {
+    const day = new Date(monday);
+    day.setDate(monday.getDate() + index);
+    return {
+      label,
+      fullName: fullNames[index],
+      dateKey: formatDateKey(day),
+      isToday: index === mondayOffset,
+    };
+  });
+}
+
+function updateDashboard() {
+  const log = getStudyLog();
+  const todayKey = formatDateKey();
+  const yesterday = new Date();
+  yesterday.setHours(12, 0, 0, 0);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayKey = formatDateKey(yesterday);
+
+  const todaySeconds = getDayStudySeconds(todayKey, log);
+  const yesterdaySeconds = getDayStudySeconds(yesterdayKey, log);
+
+  const studyTimeEl = document.getElementById("studyTime");
+  const studyTimeNoteEl = document.getElementById("studyTimeNote");
+  if (studyTimeEl) studyTimeEl.textContent = formatStudyDuration(todaySeconds);
+  if (studyTimeNoteEl) {
+    studyTimeNoteEl.classList.remove("positive");
+    if (todaySeconds === 0 && yesterdaySeconds === 0) {
+      studyTimeNoteEl.textContent = "Start a timer to log study time";
+    } else if (todaySeconds === 0) {
+      studyTimeNoteEl.textContent = `Yesterday: ${formatStudyDuration(yesterdaySeconds)}`;
+    } else if (yesterdaySeconds === 0) {
+      studyTimeNoteEl.textContent = "Logged today — keep going!";
+      studyTimeNoteEl.classList.add("positive");
+    } else {
+      const pct = Math.round(((todaySeconds - yesterdaySeconds) / yesterdaySeconds) * 100);
+      if (pct >= 0) {
+        studyTimeNoteEl.textContent = `↑ ${pct}% from yesterday`;
+        studyTimeNoteEl.classList.add("positive");
+      } else {
+        studyTimeNoteEl.textContent = `↓ ${Math.abs(pct)}% from yesterday`;
+      }
+    }
+  }
+
+  const tasksTotal = currentSessions.length;
+  const tasksDone = currentSessions.filter((session) => session.done).length;
+  const tasksPending = tasksTotal - tasksDone;
+  const taskPercent = tasksTotal > 0 ? Math.round((tasksDone / tasksTotal) * 100) : 0;
+
+  const tasksDoneEl = document.getElementById("tasksDone");
+  const tasksTotalEl = document.getElementById("tasksTotal");
+  const tasksNoteEl = document.getElementById("tasksNote");
+  if (tasksDoneEl) tasksDoneEl.textContent = String(tasksDone);
+  if (tasksTotalEl) tasksTotalEl.textContent = String(tasksTotal);
+  if (tasksNoteEl) {
+    tasksNoteEl.classList.toggle("positive", tasksTotal > 0 && tasksDone === tasksTotal);
+    tasksNoteEl.textContent = tasksTotal === 0
+      ? "No sessions planned yet"
+      : `${taskPercent}% completed (${tasksPending} pending)`;
+  }
+
+  const { streak, best } = computeStreak(log);
+  const streakCountEl = document.getElementById("streakCount");
+  const streakNoteEl = document.getElementById("streakNote");
+  if (streakCountEl) streakCountEl.textContent = String(streak);
+  if (streakNoteEl) {
+    streakNoteEl.classList.toggle("positive", streak > 0);
+    streakNoteEl.textContent = `Best streak: ${best} ${best === 1 ? "day" : "days"}`;
+  }
+
+  const weekDays = getCurrentWeekDays();
+  const weekTotals = weekDays.map((day) => ({
+    ...day,
+    seconds: getDayStudySeconds(day.dateKey, log),
+  }));
+  const weekTotalSeconds = weekTotals.reduce((sum, day) => sum + day.seconds, 0);
+  const goalSeconds = WEEKLY_GOAL_HOURS * 3600;
+  const goalPercent = Math.min(100, Math.round((weekTotalSeconds / goalSeconds) * 100));
+
+  const goalPercentEl = document.getElementById("goalPercent");
+  const goalBarEl = document.getElementById("goalProgressBar");
+  const goalTextEl = document.getElementById("goalProgressText");
+  if (goalPercentEl) goalPercentEl.textContent = `${goalPercent}%`;
+  if (goalBarEl) goalBarEl.style.width = `${goalPercent}%`;
+  if (goalTextEl) {
+    goalTextEl.innerHTML = `<strong>${formatStudyDuration(weekTotalSeconds)}</strong> of ${WEEKLY_GOAL_HOURS} hours`;
+  }
+
+  const weekBarsEl = document.getElementById("weekBars");
+  if (weekBarsEl) {
+    const maxSeconds = Math.max(4 * 3600, ...weekTotals.map((day) => day.seconds));
+    weekBarsEl.innerHTML = weekTotals
+      .map((day) => {
+        const heightPct = day.seconds > 0
+          ? Math.max(8, Math.round((day.seconds / maxSeconds) * 100))
+          : 0;
+        const fillClass = [
+          "bar-fill",
+          day.isToday ? "today" : "",
+          day.seconds > 0 ? "has-data" : "empty",
+        ].filter(Boolean).join(" ");
+        const tip = `${day.fullName}: ${formatStudyDuration(day.seconds)}`;
+        return `
+          <div title="${escapeHtml(tip)}">
+            <em class="bar-value">${escapeHtml(formatShortBarDuration(day.seconds))}</em>
+            <span class="bar-slot"><span class="${fillClass}" style="height:${heightPct}%"></span></span>
+            <small class="${day.isToday ? "today" : ""}">${day.label}</small>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  const revisionTitleEl = document.getElementById("revisionTitle");
+  const revisionSummaryEl = document.getElementById("revisionSummary");
+  if (revisionTitleEl && revisionSummaryEl) {
+    if (tasksTotal === 0) {
+      revisionTitleEl.textContent = "All caught up";
+      revisionSummaryEl.textContent = "Add a study session to start tracking your subjects.";
+    } else if (tasksPending === 0) {
+      revisionTitleEl.textContent = "Everything done!";
+      revisionSummaryEl.textContent = `All ${tasksTotal} ${tasksTotal === 1 ? "session" : "sessions"} completed.`;
+    } else {
+      revisionTitleEl.textContent = `${tasksPending} pending ${tasksPending === 1 ? "subject" : "subjects"}`;
+      revisionSummaryEl.textContent = "Mark each session done as you finish studying.";
+    }
+  }
+
+  renderSecondaryTabs(weekTotalSeconds, goalPercent, streak, best, tasksDone, tasksTotal);
+}
+
+function renderSecondaryTabs(weekTotalSeconds, goalPercent, streak, best, tasksDone, tasksTotal) {
+  const tones = ["lavender", "peach", "sage"];
+
+  if (!currentSessions.length) {
+    renderCards("subjectGrid", [
+      { icon: "＋", name: "No subjects yet", detail: "Add a study session to build your subject list.", tone: "lavender" },
+    ]);
+    renderCards("plannerGrid", [
+      { icon: "◷", name: "Fresh schedule", detail: "Your planned study sessions will appear here.", tone: "peach" },
+    ]);
+    renderCards("revisionGrid", [
+      { icon: "✓", name: "Nothing pending", detail: "Pending subjects you still need to finish will appear here.", tone: "sage" },
+    ]);
+  } else {
+    const bySubject = new Map();
+    currentSessions.forEach((session) => {
+      const key = session.subject.trim();
+      const entry = bySubject.get(key) || { subject: key, total: 0, done: 0 };
+      entry.total += 1;
+      if (session.done) entry.done += 1;
+      bySubject.set(key, entry);
+    });
+    renderCards(
+      "subjectGrid",
+      Array.from(bySubject.values()).map((entry, idx) => ({
+        icon: escapeHtml(entry.subject.slice(0, 2).toUpperCase()),
+        name: escapeHtml(entry.subject),
+        detail: `${entry.done} of ${entry.total} completed`,
+        tone: tones[idx % tones.length],
+        badge: entry.done === entry.total ? "Done" : "Pending",
+        badgeDone: entry.done === entry.total,
+      }))
+    );
+
+    renderCards(
+      "plannerGrid",
+      currentSessions.map((session, idx) => ({
+        icon: escapeHtml(formatTime(session.time).split(":")[0] || "•"),
+        name: escapeHtml(session.subject),
+        detail: `${escapeHtml(session.topic)} · ${escapeHtml(session.duration || "60 minutes")}`,
+        tone: tones[idx % tones.length],
+        badge: session.done ? "Done" : "Pending",
+        badgeDone: session.done,
+      }))
+    );
+
+    const pending = currentSessions.filter((session) => !session.done);
+    renderCards(
+      "revisionGrid",
+      pending.length
+        ? pending.map((session, idx) => ({
+            icon: "◎",
+            name: escapeHtml(session.subject),
+            detail: `${escapeHtml(session.topic)} · ${escapeHtml(formatTime(session.time))}`,
+            tone: tones[idx % tones.length],
+            badge: "Pending",
+            badgeDone: false,
+          }))
+        : [{ icon: "✓", name: "All done!", detail: "You marked every planned subject as done.", tone: "sage", badge: "Done", badgeDone: true }]
+    );
+  }
+
+  renderCards("progressGrid", [
+    { icon: `${goalPercent}%`, name: "Weekly goal", detail: `${formatStudyDuration(weekTotalSeconds)} of ${WEEKLY_GOAL_HOURS} hours`, tone: "lavender" },
+    { icon: `${streak}`, name: "Revision streak", detail: `Best streak: ${best} ${best === 1 ? "day" : "days"}`, tone: "peach" },
+    { icon: `${tasksDone}/${tasksTotal}`, name: "Tasks completed", detail: tasksTotal ? `${Math.round((tasksDone / tasksTotal) * 100)}% of your plan` : "No sessions planned yet", tone: "sage" },
+  ]);
+}
+
 function openApplication() {
   loginView.classList.add("is-hidden");
   appView.classList.remove("is-hidden");
@@ -344,6 +669,7 @@ function openApplication() {
   }
   loadSessions();
   restoreStudyTimer();
+  updateDashboard();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -439,14 +765,45 @@ timerForm.addEventListener("submit", (event) => {
   timerDialog.close();
 });
 
+function saveTimerState() {
+  if (!studyTimer) return;
+  localStorage.setItem(userStorageKey("focusState"), JSON.stringify({
+    endTime: studyTimer.endTime,
+    totalSeconds: studyTimer.totalSeconds,
+    loggedSeconds: studyTimer.loggedSeconds,
+    paused: timerPaused,
+    remainingSeconds: timerRemainingSeconds,
+    mute: timerMutedNotifications,
+  }));
+}
+
+function clearTimerState() {
+  localStorage.removeItem(userStorageKey("focusState"));
+  localStorage.removeItem("smartStudyFocusEnd");
+  localStorage.removeItem("smartStudyFocusMute");
+}
+
+function flushTimerProgress(forceDashboardUpdate = false) {
+  if (!studyTimer) return;
+  const elapsed = Math.max(0, studyTimer.totalSeconds - timerRemainingSeconds);
+  const diff = elapsed - studyTimer.loggedSeconds;
+  if (diff >= 60 || (forceDashboardUpdate && diff > 0)) {
+    addStudySeconds(diff);
+    studyTimer.loggedSeconds = elapsed;
+    saveTimerState();
+    updateDashboard();
+  }
+}
+
 function startStudyTimer(totalSeconds) {
   studyTimer = {
     endTime: Date.now() + totalSeconds * 1000,
+    totalSeconds,
+    loggedSeconds: 0,
   };
   timerRemainingSeconds = totalSeconds;
   timerPaused = false;
-  localStorage.setItem("smartStudyFocusEnd", String(studyTimer.endTime));
-  localStorage.setItem("smartStudyFocusMute", String(timerMutedNotifications));
+  saveTimerState();
   document.getElementById("focusBanner").hidden = false;
   document.getElementById("openTimerButton").classList.add("active");
   document.getElementById("timerButtonText").textContent = formatTimer(totalSeconds);
@@ -471,6 +828,7 @@ function updateTimer() {
   if (!studyTimer) return;
   if (!timerPaused) {
     timerRemainingSeconds = Math.max(0, Math.ceil((studyTimer.endTime - Date.now()) / 1000));
+    flushTimerProgress(false);
   }
   document.getElementById("focusCountdown").textContent = formatTimer(timerRemainingSeconds);
   document.getElementById("timerButtonText").textContent = formatTimer(timerRemainingSeconds);
@@ -486,59 +844,118 @@ function updateTimer() {
 
 document.getElementById("pauseTimerButton").addEventListener("click", () => {
   if (!studyTimer) return;
-  timerPaused = !timerPaused;
-  if (timerPaused) {
+  if (!timerPaused) {
+    timerRemainingSeconds = Math.max(0, Math.ceil((studyTimer.endTime - Date.now()) / 1000));
+    flushTimerProgress(true);
+    timerPaused = true;
     document.getElementById("pauseTimerButton").textContent = "Resume";
   } else {
+    timerPaused = false;
     studyTimer.endTime = Date.now() + timerRemainingSeconds * 1000;
     document.getElementById("pauseTimerButton").textContent = "Pause";
   }
+  saveTimerState();
   updateTimer();
 });
 
 document.getElementById("stopTimerButton").addEventListener("click", () => stopStudyTimer(false));
 
 function stopStudyTimer(completed) {
+  if (studyTimer) {
+    if (!timerPaused) {
+      timerRemainingSeconds = completed
+        ? 0
+        : Math.max(0, Math.ceil((studyTimer.endTime - Date.now()) / 1000));
+    }
+    flushTimerProgress(true);
+  }
+  const logged = studyTimer ? studyTimer.loggedSeconds : 0;
   window.clearInterval(timerInterval);
   timerInterval = null;
   studyTimer = null;
   timerPaused = false;
   timerRemainingSeconds = 0;
-  localStorage.removeItem("smartStudyFocusEnd");
-  localStorage.removeItem("smartStudyFocusMute");
+  clearTimerState();
   document.getElementById("focusBanner").hidden = true;
   document.getElementById("openTimerButton").classList.remove("active");
   document.getElementById("timerButtonText").textContent = "Start timer";
   document.body.classList.remove("focus-active");
   document.querySelector(".notification-dot")?.classList.remove("is-muted");
   document.title = "Smart Study & Exam Revision Hub";
+  updateDashboard();
   if (completed) {
-    showToast("Study session complete. Take a well-earned break!");
+    showToast(`Study session complete (${formatStudyDuration(logged)} logged)!`);
+  } else if (logged >= 60) {
+    showToast(`Focus session ended. ${formatStudyDuration(logged)} added to your graph.`);
   } else {
     showToast("Focus session ended.");
   }
 }
 
 function restoreStudyTimer() {
-  const savedEnd = Number(localStorage.getItem("smartStudyFocusEnd"));
-  if (!savedEnd) return;
-  const remaining = Math.max(0, Math.ceil((savedEnd - Date.now()) / 1000));
-  if (remaining <= 0) {
-    localStorage.removeItem("smartStudyFocusEnd");
+  window.clearInterval(timerInterval);
+  timerInterval = null;
+  studyTimer = null;
+  timerPaused = false;
+  timerRemainingSeconds = 0;
+  document.getElementById("focusBanner").hidden = true;
+  document.getElementById("openTimerButton").classList.remove("active");
+  document.getElementById("timerButtonText").textContent = "Start timer";
+  document.body.classList.remove("focus-active");
+  document.querySelector(".notification-dot")?.classList.remove("is-muted");
+
+  let state = null;
+  try {
+    state = JSON.parse(localStorage.getItem(userStorageKey("focusState")) || "null");
+  } catch {
+    state = null;
+  }
+  if (!state || !state.totalSeconds) return;
+
+  timerMutedNotifications = Boolean(state.mute);
+  timerPaused = Boolean(state.paused);
+  const remaining = timerPaused
+    ? Math.max(0, Number(state.remainingSeconds) || 0)
+    : Math.max(0, Math.ceil((state.endTime - Date.now()) / 1000));
+
+  studyTimer = {
+    endTime: state.endTime,
+    totalSeconds: Number(state.totalSeconds) || 0,
+    loggedSeconds: Number(state.loggedSeconds) || 0,
+  };
+  timerRemainingSeconds = remaining;
+
+  if (remaining <= 0 && !timerPaused) {
+    stopStudyTimer(true);
     return;
   }
-  timerMutedNotifications = localStorage.getItem("smartStudyFocusMute") === "true";
-  studyTimer = { endTime: savedEnd };
-  timerRemainingSeconds = remaining;
+
   document.getElementById("focusBanner").hidden = false;
   document.getElementById("openTimerButton").classList.add("active");
+  document.getElementById("pauseTimerButton").textContent = timerPaused ? "Resume" : "Pause";
   document.body.classList.toggle("focus-active", timerMutedNotifications);
   updateTimer();
   timerInterval = window.setInterval(updateTimer, 1000);
 }
 
+window.addEventListener("beforeunload", () => {
+  if (studyTimer && !timerPaused) {
+    timerRemainingSeconds = Math.max(0, Math.ceil((studyTimer.endTime - Date.now()) / 1000));
+    flushTimerProgress(true);
+  }
+});
+
 document.getElementById("profileButton").addEventListener("click", () => {
   if (!window.confirm("Sign out of Smart Study?")) return;
+  if (studyTimer && !timerPaused) {
+    timerRemainingSeconds = Math.max(0, Math.ceil((studyTimer.endTime - Date.now()) / 1000));
+    flushTimerProgress(true);
+  }
+  window.clearInterval(timerInterval);
+  timerInterval = null;
+  studyTimer = null;
+  timerPaused = false;
+  currentSessions = [];
   localStorage.removeItem("smartStudyToken");
   localStorage.removeItem("smartStudyUser");
   authToken = null;
@@ -548,46 +965,18 @@ document.getElementById("profileButton").addEventListener("click", () => {
   showToast("You have been signed out.");
 });
 
-// Reusable data cards keep the demo connected and easy to replace with API data.
-const subjects = [
-  { icon: "π", name: "Mathematics", detail: "Calculus · 18 topics", tone: "lavender" },
-  { icon: "◉", name: "Physics", detail: "Mechanics · 12 topics", tone: "peach" },
-  { icon: "Aa", name: "English", detail: "Literature · 9 topics", tone: "sage" },
-];
-
-const planner = [
-  { icon: "9", name: "Morning focus", detail: "Mathematics · 60 minutes", tone: "lavender" },
-  { icon: "11", name: "Concept review", detail: "Physics · 45 minutes", tone: "peach" },
-  { icon: "3", name: "Reading practice", detail: "English · 30 minutes", tone: "sage" },
-];
-
-const revisions = [
-  { icon: "12", name: "Organic Chemistry", detail: "12 cards due today", tone: "lavender" },
-  { icon: "8", name: "Important equations", detail: "Review every 3 days", tone: "peach" },
-  { icon: "24", name: "Vocabulary", detail: "Strong recall this week", tone: "sage" },
-];
-
-const progress = [
-  { icon: "68", name: "Weekly goal", detail: "17h 20m of 25 hours", tone: "lavender" },
-  { icon: "12", name: "Revision streak", detail: "Your longest is 18 days", tone: "peach" },
-  { icon: "75", name: "Tasks completed", detail: "6 of 8 today", tone: "sage" },
-];
-
 function renderCards(containerId, cards) {
   const container = document.getElementById(containerId);
+  if (!container) return;
   container.innerHTML = cards.map((card) => `
     <article class="resource-card">
       <span class="resource-icon ${card.tone}">${card.icon}</span>
       <h3>${card.name}</h3>
       <p>${card.detail}</p>
+      ${card.badge ? `<span class="resource-status${card.badgeDone ? " done" : ""}">${card.badge}</span>` : ""}
     </article>
   `).join("");
 }
-
-renderCards("subjectGrid", subjects);
-renderCards("plannerGrid", planner);
-renderCards("revisionGrid", revisions);
-renderCards("progressGrid", progress);
 
 const sessionDialog = document.getElementById("sessionDialog");
 const sessionForm = document.getElementById("sessionForm");
@@ -604,7 +993,7 @@ sessionDialog.addEventListener("click", (event) => {
   if (event.target === sessionDialog) sessionDialog.close();
 });
 
-sessionForm.addEventListener("submit", (event) => {
+sessionForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const subject = document.getElementById("sessionSubject").value.trim();
   const topic = document.getElementById("sessionTopic").value.trim();
@@ -612,20 +1001,33 @@ sessionForm.addEventListener("submit", (event) => {
   const duration = document.getElementById("sessionDuration").value;
   if (!subject || !topic || !time) return;
 
-  const [hours, minutes] = time.split(":").map(Number);
-  const displayTime = new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(2024, 0, 1, hours, minutes));
+  if (!apiAvailable()) {
+    const newSession = {
+      id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      subject,
+      topic,
+      time,
+      duration,
+      done: false,
+      completedDate: null,
+    };
+    currentSessions.push(newSession);
+    saveLocalSessions(currentSessions);
+    renderSessionList();
+    updateDashboard();
+    sessionDialog.close();
+    sessionForm.reset();
+    showToast("Study session added as Pending.");
+    return;
+  }
 
-  const sessionList = document.getElementById("sessionList");
-  addSessionRow(sessionList, { subject, topic, time: displayTime, duration, id: null });
-  saveSession({ subject, topic, time, duration }).then((saved) => {
-    if (saved) loadSessions();
-  });
-  sessionDialog.close();
-  sessionForm.reset();
-  showToast("Study session added to your planner.");
+  const saved = await saveSession({ subject, topic, time, duration });
+  if (saved) {
+    await loadSessions();
+    sessionDialog.close();
+    sessionForm.reset();
+    showToast("Study session added as Pending.");
+  }
 });
 
 async function saveSession(session) {
@@ -644,31 +1046,56 @@ async function saveSession(session) {
   }
 }
 
+function renderSessionList() {
+  const sessionList = document.getElementById("sessionList");
+  sessionList.innerHTML = "";
+  if (!currentSessions.length) {
+    sessionList.innerHTML = '<p class="empty-state">No sessions planned yet. Click “Add study session” to get started.</p>';
+    return;
+  }
+  currentSessions.forEach((session) => {
+    addSessionRow(sessionList, session);
+  });
+}
+
 async function loadSessions() {
-  if (!apiAvailable()) return;
+  if (!apiAvailable()) {
+    currentSessions = getLocalSessions().map((session) => ({
+      ...session,
+      done: Boolean(session.done),
+      completedDate: session.done ? (session.completedDate || formatDateKey()) : null,
+      duration: session.duration || "60 minutes",
+    }));
+    renderSessionList();
+    updateDashboard();
+    return;
+  }
+
   const sessionList = document.getElementById("sessionList");
   sessionList.innerHTML = '<p class="empty-state">Loading your study sessions…</p>';
   try {
     const response = await fetch("/api/sessions", { headers: authHeaders() });
     if (!response.ok) throw new Error("Study sessions could not be loaded.");
     const sessions = await response.json();
-    sessionList.innerHTML = "";
-    if (!sessions.length) {
-      sessionList.innerHTML = '<p class="empty-state">No sessions planned yet. Add one when you’re ready.</p>';
-      return;
-    }
-    sessions.reverse().forEach((session) => {
-      const displayTime = formatTime(session.time);
-      addSessionRow(sessionList, {
+    const statusMap = getSessionStatusMap();
+    currentSessions = sessions.reverse().map((session) => {
+      const status = statusMap[session.id] || {};
+      return {
         id: session.id,
         subject: session.subject,
         topic: session.topic,
-        time: displayTime,
-        duration: session.duration,
-      });
+        time: session.time,
+        duration: session.duration || "60 minutes",
+        done: Boolean(status.done),
+        completedDate: status.done ? (status.completedDate || formatDateKey()) : null,
+      };
     });
+    renderSessionList();
+    updateDashboard();
   } catch (error) {
+    currentSessions = [];
     sessionList.innerHTML = '<p class="empty-state error-state">Your study sessions could not be loaded. Please try again.</p>';
+    updateDashboard();
     showToast("Study sessions could not be loaded.");
   }
 }
@@ -681,23 +1108,55 @@ function formatTime(value) {
 }
 
 function addSessionRow(container, session) {
+  const isDone = Boolean(session.done);
+  const subtitle = `${session.topic} · ${session.duration || "60 minutes"}`;
   container.insertAdjacentHTML("beforeend", `
     <article class="session-row" data-id="${escapeHtml(session.id || "")}">
-      <span class="subject-dot indigo"></span>
-      <div><strong>${escapeHtml(session.subject)}</strong><small>${escapeHtml(session.topic)}</small></div>
-      <time>${escapeHtml(session.time)}</time>
-      ${session.id ? `<div class="session-actions">
+      <span class="subject-dot ${isDone ? "done" : "indigo"}"></span>
+      <div><strong>${escapeHtml(session.subject)}</strong><small>${escapeHtml(subtitle)}</small></div>
+      <time>${escapeHtml(formatTime(session.time))}</time>
+      <div class="session-actions">
+        <button type="button" class="status-toggle${isDone ? " done" : ""}" aria-pressed="${isDone ? "true" : "false"}">${isDone ? "✓ Done" : "Pending"}</button>
         <button type="button" class="row-action edit-session" aria-label="Edit ${escapeHtml(session.subject)}">Edit</button>
         <button type="button" class="row-action delete-session" aria-label="Delete ${escapeHtml(session.subject)}">Delete</button>
-      </div>` : `<span class="status">New</span>`}
+      </div>
     </article>
   `);
   const row = container.lastElementChild;
-  row.querySelector(".edit-session")?.addEventListener("click", () => editSession(row, session));
-  row.querySelector(".delete-session")?.addEventListener("click", () => deleteSession(row));
+  row.querySelector(".status-toggle")?.addEventListener("click", () => toggleSessionDone(session.id));
+  row.querySelector(".edit-session")?.addEventListener("click", () => editSession(session.id));
+  row.querySelector(".delete-session")?.addEventListener("click", () => deleteSession(session.id));
 }
 
-async function editSession(row, session) {
+function toggleSessionDone(sessionId) {
+  const session = currentSessions.find((item) => item.id === sessionId);
+  if (!session) return;
+  session.done = !session.done;
+  session.completedDate = session.done ? formatDateKey() : null;
+
+  if (!apiAvailable()) {
+    saveLocalSessions(currentSessions);
+  } else {
+    const statusMap = getSessionStatusMap();
+    statusMap[sessionId] = {
+      done: session.done,
+      completedDate: session.completedDate,
+    };
+    saveSessionStatusMap(statusMap);
+  }
+
+  renderSessionList();
+  updateDashboard();
+  showToast(
+    session.done
+      ? `${session.subject} marked as Done (${session.duration || "60 minutes"} added to graph).`
+      : `${session.subject} marked as Pending.`
+  );
+}
+
+async function editSession(sessionId) {
+  const session = currentSessions.find((item) => item.id === sessionId);
+  if (!session) return;
   const subject = window.prompt("Subject", session.subject);
   if (subject === null) return;
   const topic = window.prompt("Topic", session.topic);
@@ -706,35 +1165,59 @@ async function editSession(row, session) {
     showToast("Subject and topic cannot be blank.");
     return;
   }
+
+  if (!apiAvailable()) {
+    session.subject = subject.trim();
+    session.topic = topic.trim();
+    saveLocalSessions(currentSessions);
+    renderSessionList();
+    updateDashboard();
+    showToast("Study session updated.");
+    return;
+  }
+
   try {
-    const response = await fetch(`/api/sessions/${row.dataset.id}`, {
+    const response = await fetch(`/api/sessions/${sessionId}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json", ...authHeaders() },
       body: JSON.stringify({ subject: subject.trim(), topic: topic.trim() }),
     });
     if (!response.ok) throw new Error("Session could not be updated");
     const updated = await response.json();
-    row.querySelector("strong").textContent = updated.subject;
-    row.querySelector("small").textContent = updated.topic;
+    session.subject = updated.subject;
+    session.topic = updated.topic;
+    renderSessionList();
+    updateDashboard();
     showToast("Study session updated.");
   } catch (error) {
     showToast(error.message);
   }
 }
 
-async function deleteSession(row) {
+async function deleteSession(sessionId) {
   if (!window.confirm("Delete this study session?")) return;
+
+  if (!apiAvailable()) {
+    currentSessions = currentSessions.filter((item) => item.id !== sessionId);
+    saveLocalSessions(currentSessions);
+    renderSessionList();
+    updateDashboard();
+    showToast("Study session deleted.");
+    return;
+  }
+
   try {
-    const response = await fetch(`/api/sessions/${row.dataset.id}`, {
+    const response = await fetch(`/api/sessions/${sessionId}`, {
       method: "DELETE",
       headers: authHeaders(),
     });
     if (!response.ok) throw new Error("Session could not be deleted");
-    row.remove();
-    if (!document.querySelector("#sessionList .session-row")) {
-      document.getElementById("sessionList").innerHTML =
-        '<p class="empty-state">No sessions planned yet. Add one when you’re ready.</p>';
-    }
+    const statusMap = getSessionStatusMap();
+    delete statusMap[sessionId];
+    saveSessionStatusMap(statusMap);
+    currentSessions = currentSessions.filter((item) => item.id !== sessionId);
+    renderSessionList();
+    updateDashboard();
     showToast("Study session deleted.");
   } catch (error) {
     showToast(error.message);

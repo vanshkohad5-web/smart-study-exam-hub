@@ -25,7 +25,7 @@
       }
     </script>
     <title>Smart Study & Exam Revision Hub</title>
-    <link rel="stylesheet" href="styles.css?v=3" />
+    <link rel="stylesheet" href="styles.css?v=4" />
   </head>
   <body>
     <main id="loginView" class="login-view">
@@ -163,36 +163,34 @@
         <div class="content-area">
           <section class="page-content active" id="overviewPage">
             <div class="stats-grid">
-              <article class="stat-card"><div class="stat-icon lavender">◷</div><div><p>Study time today</p><h3><span id="studyTime">2h 35m</span></h3><small class="positive">↑ 18% from yesterday</small></div></article>
-              <article class="stat-card"><div class="stat-icon peach">✓</div><div><p>Tasks completed</p><h3><span id="tasksDone">6</span> <em>/ 8</em></h3><small>75% of today’s plan</small></div></article>
-              <article class="stat-card"><div class="stat-icon sage">◎</div><div><p>Revision streak</p><h3><span id="streakCount">12</span> <em>days</em></h3><small class="positive">Your best is 18 days</small></div></article>
+              <article class="stat-card"><div class="stat-icon lavender">◷</div><div><p>Study time today</p><h3><span id="studyTime">0h 0m</span></h3><small id="studyTimeNote">Start a timer to log study time</small></div></article>
+              <article class="stat-card"><div class="stat-icon peach">✓</div><div><p>Tasks completed</p><h3><span id="tasksDone">0</span> <em>/ <span id="tasksTotal">0</span></em></h3><small id="tasksNote">No sessions planned yet</small></div></article>
+              <article class="stat-card"><div class="stat-icon sage">◎</div><div><p>Revision streak</p><h3><span id="streakCount">0</span> <em>days</em></h3><small id="streakNote">Best streak: 0 days</small></div></article>
             </div>
 
             <div class="dashboard-grid">
               <section class="panel today-panel">
                 <div class="panel-heading"><div><p class="section-kicker">Your schedule</p><h2>Today</h2></div><button class="plain-button" data-page-link="planner">View planner</button></div>
                 <div class="session-list" id="sessionList">
-                  <article class="session-row"><span class="subject-dot indigo"></span><div><strong>Mathematics</strong><small>Calculus · Practice set</small></div><time>9:00 AM</time><span class="status complete">Done</span></article>
-                  <article class="session-row"><span class="subject-dot peach"></span><div><strong>Physics</strong><small>Motion and laws</small></div><time>11:30 AM</time><span class="status next">Next</span></article>
-                  <article class="session-row"><span class="subject-dot sage"></span><div><strong>English</strong><small>Literature revision</small></div><time>3:00 PM</time><span class="status">Later</span></article>
+                  <p class="empty-state">No sessions planned yet. Click “Add study session” to get started.</p>
                 </div>
               </section>
 
               <aside class="side-stack">
                 <section class="panel progress-panel">
-                  <div class="panel-heading"><div><p class="section-kicker">Weekly goal</p><h2>Study progress</h2></div><strong class="goal-percent">68%</strong></div>
-                  <div class="progress-track"><span style="width:68%"></span></div>
-                  <p><strong>17h 20m</strong> of 25 hours</p>
-                  <div class="week-bars" aria-label="Weekly study hours">
-                    <div><span style="height:55%"></span><small>M</small></div><div><span style="height:72%"></span><small>T</small></div><div><span style="height:48%"></span><small>W</small></div><div><span class="today" style="height:82%"></span><small>T</small></div><div><span style="height:35%"></span><small>F</small></div><div><span style="height:18%"></span><small>S</small></div><div><span style="height:12%"></span><small>S</small></div>
+                  <div class="panel-heading"><div><p class="section-kicker">Weekly goal</p><h2>Study progress</h2></div><strong class="goal-percent" id="goalPercent">0%</strong></div>
+                  <div class="progress-track"><span id="goalProgressBar" style="width:0%"></span></div>
+                  <p id="goalProgressText"><strong>0h 0m</strong> of 25 hours</p>
+                  <div class="week-bars" id="weekBars" aria-label="Weekly study hours">
+                    <div><span style="height:0%"></span><small>M</small></div><div><span style="height:0%"></span><small>T</small></div><div><span style="height:0%"></span><small>W</small></div><div><span style="height:0%"></span><small>T</small></div><div><span style="height:0%"></span><small>F</small></div><div><span style="height:0%"></span><small>S</small></div><div><span style="height:0%"></span><small>S</small></div>
                   </div>
                 </section>
 
                 <section class="panel focus-panel">
                   <p class="section-kicker">Up for revision</p>
-                  <h2>Organic Chemistry</h2>
-                  <p>12 flashcards · due today</p>
-                  <button class="soft-button" data-page-link="revision">Start revision <span>→</span></button>
+                  <h2 id="revisionTitle">All caught up</h2>
+                  <p id="revisionSummary">Add a study session to start tracking your subjects.</p>
+                  <button class="soft-button" data-page-link="revision">Open revision <span>→</span></button>
                 </section>
               </aside>
             </div>
@@ -268,6 +266,6 @@
       </form>
     </dialog>
 
-    <script src="script.js?v=3"></script>
+    <script src="script.js?v=4"></script>
   </body>
 </html>
