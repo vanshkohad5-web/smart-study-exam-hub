@@ -786,7 +786,7 @@ function openApplication() {
     if (avatar) avatar.textContent = initials;
     if (name) name.textContent = currentUser.name;
     const firstName = currentUser.name.split(/\s+/)[0];
-    pageTitles.overview = `Good morning, ${firstName}`;
+    pageTitles.overview = `${getTimeGreeting()}, ${firstName}`;
     if (document.getElementById("overviewPage")?.classList.contains("active")) {
       pageTitle.textContent = pageTitles.overview;
     }
@@ -797,24 +797,110 @@ function openApplication() {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-const dateLine = document.getElementById("dateLine");
-const today = new Date();
-dateLine.textContent = today.toLocaleDateString("en-US", {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-});
+const THEME_MODE_KEY = "smartStudyThemeMode";
+const THEME_MODES = ["auto", "light", "evening", "dark"];
+const THEME_LABELS = {
+  light: "☀️ Light",
+  evening: "🌈 Evening",
+  dark: "🌙 Dark",
+};
 
-// Navigation is kept in one place so desktop and mobile behave consistently.
+function getThemeMode() {
+  const saved = localStorage.getItem(THEME_MODE_KEY);
+  return THEME_MODES.includes(saved) ? saved : "auto";
+}
+
+function getAutoThemeForHour(hour) {
+  if (hour >= 5 && hour < 17) return "light";
+  if (hour >= 17 && hour < 20) return "evening";
+  return "dark";
+}
+
+function getTimeGreeting(date = new Date()) {
+  const hour = date.getHours();
+  if (hour >= 5 && hour < 12) return "Good morning";
+  if (hour >= 12 && hour < 17) return "Good afternoon";
+  if (hour >= 17 && hour < 20) return "Good evening";
+  return "Good night";
+}
+
+function applyTheme(date = new Date()) {
+  const mode = getThemeMode();
+  const activeTheme = mode === "auto" ? getAutoThemeForHour(date.getHours()) : mode;
+  document.documentElement.setAttribute("data-theme", activeTheme);
+
+  const label = mode === "auto"
+    ? `Auto · ${THEME_LABELS[activeTheme]}`
+    : THEME_LABELS[activeTheme];
+  const appBtn = document.getElementById("themeToggleButton");
+  const loginBtn = document.getElementById("loginThemeToggle");
+  if (appBtn) appBtn.textContent = label;
+  if (loginBtn) loginBtn.textContent = label;
+}
+
+function cycleThemeMode() {
+  const current = getThemeMode();
+  const next = THEME_MODES[(THEME_MODES.indexOf(current) + 1) % THEME_MODES.length];
+  localStorage.setItem(THEME_MODE_KEY, next);
+  applyTheme();
+  const resolved = next === "auto" ? getAutoThemeForHour(new Date().getHours()) : next;
+  showToast(
+    next === "auto"
+      ? `Theme set to Auto (${resolved} right now).`
+      : `Previewing ${next === "evening" ? "Evening pastel rainbow" : next} theme.`
+  );
+}
+
+document.getElementById("themeToggleButton")?.addEventListener("click", cycleThemeMode);
+document.getElementById("loginThemeToggle")?.addEventListener("click", cycleThemeMode);
+
+const dateLine = document.getElementById("dateLine");
+const liveClock = document.getElementById("liveClock");
+const loginClock = document.getElementById("loginClock");
 const navItems = document.querySelectorAll(".nav-item");
 const pageTitle = document.getElementById("pageTitle");
 const pageTitles = {
-  overview: "Good morning, Aarav",
+  overview: `${getTimeGreeting()}, Aarav`,
   subjects: "Your subjects",
   planner: "Study planner",
   revision: "Revision room",
   progress: "Your progress",
 };
+
+function updateLiveClockAndTheme() {
+  const now = new Date();
+  const dateText = now.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+  const timeText = now.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+
+  if (dateLine && dateLine.textContent !== dateText) {
+    dateLine.textContent = dateText;
+  }
+  if (liveClock) liveClock.textContent = `◷ ${timeText}`;
+  if (loginClock) loginClock.textContent = `◷ ${timeText}`;
+
+  applyTheme(now);
+
+  const firstName = currentUser?.name ? currentUser.name.split(/\s+/)[0] : "Aarav";
+  const nextGreeting = `${getTimeGreeting(now)}, ${firstName}`;
+  if (pageTitles.overview !== nextGreeting) {
+    pageTitles.overview = nextGreeting;
+    if (document.getElementById("overviewPage")?.classList.contains("active")) {
+      pageTitle.textContent = nextGreeting;
+    }
+  }
+}
+
+updateLiveClockAndTheme();
+window.setInterval(updateLiveClockAndTheme, 1000);
 
 function openPage(pageName) {
   navItems.forEach((item) => item.classList.toggle("active", item.dataset.page === pageName));

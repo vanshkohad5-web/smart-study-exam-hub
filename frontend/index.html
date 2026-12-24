@@ -25,9 +25,13 @@
       }
     </script>
     <title>Smart Study & Exam Revision Hub</title>
-    <link rel="stylesheet" href="styles.css?v=7" />
+    <link rel="stylesheet" href="styles.css?v=8" />
   </head>
   <body>
+    <div class="login-utility-bar" aria-label="Clock and theme controls">
+      <time class="live-clock-pill" id="loginClock">--:--:-- --</time>
+      <button type="button" class="theme-toggle-btn" id="loginThemeToggle" aria-label="Switch theme">Auto · Light</button>
+    </div>
     <main id="loginView" class="login-view">
       <section class="login-card" aria-label="Login">
         <aside class="brand-panel">
@@ -142,10 +146,14 @@
         <header class="topbar">
           <button class="menu-button" id="menuButton" aria-label="Open navigation">☰</button>
           <div>
-            <p class="date-line" id="dateLine"></p>
+            <div class="date-clock-row">
+              <p class="date-line" id="dateLine"></p>
+              <time class="live-clock-pill" id="liveClock" aria-live="off">--:--:-- --</time>
+            </div>
             <h1 id="pageTitle">Good morning, Aarav</h1>
           </div>
           <div class="top-actions">
+            <button type="button" class="theme-toggle-btn" id="themeToggleButton" aria-label="Switch theme">Auto · Light</button>
             <button class="icon-action" id="notificationButton" aria-label="Notifications">♢<span class="notification-dot"></span></button>
             <button class="timer-button" id="openTimerButton" type="button"><span class="timer-icon">◷</span><span id="timerButtonText">Start timer</span></button>
             <button class="add-button" id="addSessionButton"><span>＋</span><span>Add study session</span></button>
@@ -376,6 +384,6 @@
       </form>
     </dialog>
 
-    <script src="script.js?v=7"></script>
+    <script src="script.js?v=8"></script>
   </body>
 </html>
