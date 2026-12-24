@@ -831,15 +831,10 @@ function applyTheme(date = new Date()) {
 
   const appSelect = document.getElementById("themeSelect");
   const loginSelect = document.getElementById("loginThemeSelect");
-  const autoOptionLabel = `Auto (${activeTheme === "evening" ? "Evening" : activeTheme.charAt(0).toUpperCase() + activeTheme.slice(1)})`;
 
   [appSelect, loginSelect].forEach((select) => {
     if (!select) return;
     if (select.value !== mode) select.value = mode;
-    const autoOption = select.querySelector('option[value="auto"]');
-    if (autoOption && autoOption.textContent !== autoOptionLabel) {
-      autoOption.textContent = autoOptionLabel;
-    }
   });
 }
 
@@ -938,23 +933,6 @@ document.getElementById("menuButton").addEventListener("click", () => {
   overlay.classList.add("show");
 });
 overlay.addEventListener("click", closeMobileNavigation);
-
-document.getElementById("notificationButton").addEventListener("click", () => {
-  const pendingNotes = getNotes().filter((note) => !note.done);
-  const dueNotes = pendingNotes.filter((note) => note.reminderDate && note.reminderDate <= formatDateKey());
-  const pendingSessions = currentSessions.filter((session) => !session.done).length;
-  if (dueNotes.length) {
-    showToast(`${dueNotes.length} reminder note${dueNotes.length === 1 ? "" : "s"} due in Study planner.`);
-    openPage("planner");
-  } else if (pendingNotes.length) {
-    showToast(`${pendingNotes.length} missed-subject note${pendingNotes.length === 1 ? "" : "s"} pending.`);
-    openPage("planner");
-  } else if (pendingSessions) {
-    showToast(`${pendingSessions} pending study session${pendingSessions === 1 ? "" : "s"} left today.`);
-  } else {
-    showToast("You’re all caught up.");
-  }
-});
 
 const timerDialog = document.getElementById("timerDialog");
 const timerForm = document.getElementById("timerForm");
